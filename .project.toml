@@ -1,5 +1,5 @@
 [project]
-name = "CatholicBible"
+name = "Sacra73"
 
 [devxkit.agent.validation]
 commands = ["make check"]

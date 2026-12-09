@@ -1,4 +1,4 @@
-# CatholicBible agent instructions
+# Sacra73 agent instructions
 
 Use one authoritative writer in the assigned isolated worktree. Verify the
 worktree, branch, starting revision, and current status before editing or

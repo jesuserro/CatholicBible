@@ -1,9 +1,13 @@
-# CatholicBible
+# Sacra73
 
-CatholicBible is an open Catholic Scripture knowledge platform in development.
-Its scope is the 73 books of the Catholic canon. It will represent Scripture
-text and structured relationships in PostgreSQL 19 and publish reviewed
-releases for static delivery.
+**Sacred Scripture. Living Tradition.**
+
+Sacra73 (S73), formerly CatholicBible, is an independent open Catholic
+Scripture knowledge platform in development, with no official Church
+affiliation. Its scope is the 73 books of the Catholic canon. It will
+represent existing Scripture editions and structured relationships in
+PostgreSQL 19 and publish reviewed releases for static delivery. The project
+does not produce a new Bible translation.
 
 Planned open projections include PostgreSQL databases, SQL, Markdown, plain
 text, CSV, JSON, and Obsidian vaults. Each projection will carry its source,
@@ -14,7 +18,9 @@ version, and rights information. See the [roadmap](docs/roadmap.md).
 v0.1.0 establishes governance, an inventory of existing material, and
 repository checks. The current tree contains historical indexes, book lists,
 and short Scripture extracts. Database, ingestion, publication, and study
-interfaces are future work.
+interfaces are future work. The planned CLI, Python package, and database
+use the technical name `sacra73`. The domain [sacra73.com](https://sacra73.com)
+is registered. The website has yet to launch.
 
 - English paths: [general index](en/index.md), [book list](en/books.md),
   [Genesis](en/Gn/index.md), [John](en/Jn/Jn-index.md)
