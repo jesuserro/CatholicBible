@@ -1,0 +1,6 @@
+# Preserve verbatim upstream legal text, including the CC-BY-4.0 final blank line.
+LICENSES/*.txt -text
+LICENSES/CC-BY-4.0.txt whitespace=-blank-at-eof
+
+/en export-ignore
+/es export-ignore

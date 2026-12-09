@@ -1,0 +1,97 @@
+schema_version = 1
+
+[public_export]
+default = "deny"
+require = [
+  "pinned_provenance",
+  "verified_permission",
+  "reviewed_scope",
+  "required_notices",
+]
+
+[[sources]]
+id = "legacy-navarra-index"
+name = "Historical index attributed to the Navarra Bible"
+status = "historical"
+paths = ["es/index.md", "en/index.md"]
+license_status = "unknown"
+permission_status = "unknown"
+review_status = "pending"
+quarantine = true
+
+[[sources]]
+id = "legacy-mappings"
+name = "Historical book lists and Genesis and John mappings"
+status = "historical"
+paths = [
+  "en/books.md",
+  "es/books.md",
+  "en/Gn/index.md",
+  "es/Gn/Gn-index.md",
+  "en/Jn/Jn-index.md",
+  "es/Jn/Jn-index.md",
+]
+license_status = "unknown"
+permission_status = "unknown"
+review_status = "pending"
+quarantine = true
+
+[[sources]]
+id = "legacy-john-extracts"
+name = "Unidentified historical John prologue Bible extracts"
+status = "historical"
+paths = ["en/Jn/Jn-1-1-18-prologue.md", "es/Jn/Jn-1-1-18-prologo.md"]
+license_status = "unknown"
+permission_status = "unknown"
+review_status = "pending"
+quarantine = true
+
+[[sources]]
+id = "ebible-web-catholic"
+name = "eBible World English Bible Catholic"
+status = "candidate"
+paths = []
+license_status = "unknown"
+permission_status = "unknown"
+review_status = "pending"
+quarantine = true
+
+[[sources]]
+id = "douay-rheims"
+name = "Douay-Rheims"
+status = "candidate"
+paths = []
+license_status = "unknown"
+permission_status = "unknown"
+review_status = "pending"
+quarantine = true
+
+[[sources]]
+id = "navarra"
+name = "Navarra Bible"
+status = "candidate"
+paths = []
+license_status = "unknown"
+permission_status = "unknown"
+review_status = "pending"
+quarantine = true
+
+[[sources]]
+id = "openbible"
+name = "OpenBible"
+status = "candidate"
+paths = []
+license_status = "unknown"
+permission_status = "unknown"
+review_status = "pending"
+quarantine = true
+
+[[sources]]
+id = "step"
+name = "STEP Bible"
+status = "candidate"
+paths = []
+license_status = "unknown"
+permission_status = "unknown"
+review_status = "pending"
+quarantine = true

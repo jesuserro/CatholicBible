@@ -3,3 +3,9 @@ Previous_versions/
 bg2md.rb
 Scripture (***)/
 node_modules
+/.serena/
+/.tools/
+/.venv/
+__pycache__/
+/.pytest_cache/
+/.ruff_cache/
