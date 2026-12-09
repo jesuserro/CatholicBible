@@ -21,7 +21,7 @@ jobs:
         with:
           version: "0.13.13"
           enable-cache: false
-      - name: Install pinned scanners
+      - name: Install pinned checkers and scanners
         run: |
           mkdir -p .tools/bin
           curl -fsSL --retry 3 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o .tools/gitleaks.tar.gz
@@ -30,4 +30,11 @@ jobs:
           curl -fsSL --retry 3 https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 -o .tools/osv-scanner
           echo 'fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  .tools/osv-scanner' | sha256sum -c -
           install -m 755 .tools/osv-scanner .tools/bin/osv-scanner
+          curl -fsSL --retry 3 https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-linux-x86_64.gz -o .tools/taplo.gz
+          echo '8fe196b894ccf9072f98d4e1013a180306e17d244830b03986ee5e8eabeb6156  .tools/taplo.gz' | sha256sum -c -
+          gzip -dc .tools/taplo.gz > .tools/bin/taplo
+          chmod 755 .tools/bin/taplo
+          curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o .tools/actionlint.tar.gz
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  .tools/actionlint.tar.gz' | sha256sum -c -
+          tar -xzf .tools/actionlint.tar.gz -C .tools/bin actionlint
       - run: make check

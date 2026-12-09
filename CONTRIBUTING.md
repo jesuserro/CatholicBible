@@ -3,14 +3,16 @@
 Use a feature branch in an isolated worktree. Consult the [roadmap](docs/roadmap.md)
 for scope and the [rights policy](docs/rights.md) before adding any content.
 
-Use Python 3.13.18, uv 0.13.13, Gitleaks 8.30.1, and OSV Scanner 2.7.1. Use
-matching host scanners or place checksum-verified binaries in `.tools/bin/`.
+Use Python 3.13.18, uv 0.13.13, Taplo 0.10.0, Actionlint 1.7.12,
+Gitleaks 8.30.1, and OSV Scanner 2.7.1. Use matching host tools or place
+checksum-verified binaries in `.tools/bin/`.
 The [CI workflow](.github/workflows/check.yml) records the verified Linux x64
-assets and digests. Run `make check` locally. It synchronizes the locked dev
-environment, checks Ruff formatting and lint, runs ty and strict Pyright,
+assets and digests. Run `make check` locally. It checks authored TOML syntax
+and formatting with Taplo, validates the workflow with Actionlint, synchronizes
+the locked dev environment, checks Ruff formatting and lint, runs ty and strict Pyright,
 runs pytest, and then scans Git history and the actual uv lockfile. OSV
 requires advisory service access. Findings and scanner errors fail the check.
-Regenerate the lock with `uv lock` after intentional dependency changes.
+Use `uv lock` to regenerate `uv.lock` after intentional dependency changes.
 
 After committing, run `devxkit ci plan --expected-head SHA` and
 `devxkit ci run --expected-head SHA` in the clean worktree, replacing `SHA`

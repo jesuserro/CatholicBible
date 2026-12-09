@@ -7,11 +7,12 @@ its artifacts are separate gates.
 | Version | Scope and acceptance |
 | --- | --- |
 | v0.1 | Project foundations and governance. Preserve legacy bytes, document rights and architecture, and validate the exact commit. |
+| v0.1.1 | Legacy Markdown Recovery & Data Quality. Establish a reproducible audit, review anomalies, and prepare an early public canonical book catalogue containing only authorized project-owned metadata. |
 | v0.2 | PostgreSQL foundations. Verify PostgreSQL 19 and Liquibase, establish reproducible migrations, and test with Python, Psycopg, and pytest. |
-| v0.3 | Text. Ingest a cleared edition with reproducible checks and verified passage mappings. |
+| v0.3 | Text. Ingest a cleared edition with reproducible checks and verified passage mappings. Publish early complete text distributions once canon coverage and redistribution rights are verified. |
 | v0.4 | Index. Establish reviewed editorial structure and passage links with traceable provenance. |
 | v0.5 | References. Ingest cleared references and validate source and target locators. |
-| v0.6 | Releases. Build reproducible versioned projections with rights checks, notices, and manifests. |
+| v0.6 | Releases. Automate reproducible cumulative data projections with rights checks, notices, and manifests. |
 | v0.7 | Entities. Introduce sourced people, places, and related entity links. |
 | v0.8 | Themes and evidence. Record reviewed thematic assertions with passage-level evidence. |
 | v0.9 | Metrics. Publish reproducible definitions, coverage, and calculations. |
@@ -24,13 +25,41 @@ its artifacts are separate gates.
 Later work includes red-letter presentation, additional languages, tradition
 sources, and an API or MCP interface.
 
+## v0.1.1 acceptance and rights gate
+
+Preserve the historical Markdown byte-for-byte. Produce a reproducible
+inventory and classify anomalies with path and line evidence. The 373
+double-prefix matches and six nonconsecutive numeral matches are heuristic
+observations. Confirm each proposed correction against evidence before
+applying it to a derived representation. Keep unresolved cases visible.
+Validate the catalogue against all 73 canonical books and verify stable,
+unique identifiers, metadata provenance, and clearance before public export.
+Exclude Navarra-derived text, unidentified John extracts, and legacy
+copyrighted editorial content from packages and releases.
+
+## Data and technical releases
+
+Data releases are cumulative snapshots of cleared material, starting with the
+book catalogue and adding complete text distributions in v0.3 once cleared.
+Keep distinct versions for technical and data releases. Each technical
+release manifest links to compatible data release manifests with artifact
+versions and checksums. Data manifests record coverage, source revisions,
+attributions, and rights. GitHub Releases is the primary distribution channel.
+GHCR is optional for container artifacts.
+
 ## v0.2 prerequisites
 
-Start from the reviewed v0.1 commit. The operator reported cached
+Start from the reviewed v0.1.1 revision. Place Python implementation under
+`src/` from v0.2, or establish that layout in v0.1.1 if normalization code
+is needed then. The operator reported cached
 `postgres:19.0-trixie` and Liquibase 5.0.4. Verify current stable upstream tags,
 platform support, and image digests before using them. Pin base images by
 digest and use BuildKit or Bake for reproducible builds when there is a
 service image to build. Keep dependencies locked and run service processes
 as non-root. Use wheels from `uv build` or a wheelhouse when the packaging
-or deployment model justifies them. Use only disposable, project-scoped
-resources for development and tests.
+or deployment model justifies them.
+
+Start with one canonical PostgreSQL 19 Docker instance backed by persistent
+storage and backed up to a private NAS. CI uses a distinct disposable
+database with no access to the canonical instance or its volumes. Neon is
+an optional later deployment choice.
