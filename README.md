@@ -21,6 +21,9 @@ interfaces are future work.
 - Spanish paths: [general index](es/index.md), [book list](es/books.md),
   [Genesis](es/Gn/Gn-index.md), [John](es/Jn/Jn-index.md)
 
+Source archives omit the historical `en/` and `es/` trees. These links require
+the repository, where the files remain tracked and accessible in Git history.
+
 The [legacy inventory](docs/legacy.md) explains the contents and their limits.
 The [rights policy](docs/rights.md) defines the terms for new work and the
 clearance required before inherited content can enter a release. The
