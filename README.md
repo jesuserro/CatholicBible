@@ -1,58 +1,29 @@
-# Catholic Bible in Markdown
+# CatholicBible
 
-## Overview
+CatholicBible is an open Catholic Scripture knowledge platform in development.
+Its scope is the 73 books of the Catholic canon. It will represent Scripture
+text and structured relationships in PostgreSQL 19 and publish reviewed
+releases for static delivery.
 
-Welcome to my **Catholic Bible** in Markdown format. This repository provides a user-friendly way to read, study, and integrate the Bible into your preferred text editor.
+Planned open projections include PostgreSQL databases, SQL, Markdown, plain
+text, CSV, JSON, and Obsidian vaults. Each projection will carry its source,
+version, and rights information. See the [roadmap](docs/roadmap.md).
 
-## Highlights
+## Current status
 
-### The Bible
+v0.1.0 establishes governance, an inventory of existing material, and
+repository checks. The current tree contains historical indexes, book lists,
+and short Scripture extracts. Database, ingestion, publication, and study
+interfaces are future work.
 
-#### Rooted in the Richness of Early Christian Traditions
-  - Gain Insights into the Profound Theological Knowledge of the [Early Christian Traditions](https://en.wikipedia.org/wiki/Early_Christianity)
+- English paths: [general index](en/index.md), [book list](en/books.md),
+  [Genesis](en/Gn/index.md), [John](en/Jn/Jn-index.md)
+- Spanish paths: [general index](es/index.md), [book list](es/books.md),
+  [Genesis](es/Gn/Gn-index.md), [John](es/Jn/Jn-index.md)
 
-#### Maintaining the Integrity of Christ's Divinity
-  - Faithfully Represented Verses on Christ's Divinity
+The [legacy inventory](docs/legacy.md) explains the contents and their limits.
+The [rights policy](docs/rights.md) defines the terms for new work and the
+clearance required before inherited content can enter a release. The
+[historical MIT notice](LICENSE) is preserved.
 
-#### Contrasting Modern or Diluted Catholic Translations
-  - Delve into Verses Often Omitted in Modern Catholic Translations
-
-#### Comprehensive Section Divisions for Better Understanding
-  - Gain a Deeper Understanding of the Bible's Structure and Organization though [indexes](https://github.com/jesuserro/CatholicBible/blob/main/en/Jn/Jn-index.md)
-  - Based on [Navarre Bible's](https://opusdei.org/es-es/article/biblia-digital-universidad-de-navarra/) Section Divisions
-
-#### Inspired by the Jerusalem Bible
-  - The the [Jerusalem Bible](https://en.wikipedia.org/wiki/Jerusalem_Bible) seeks to provide an authentic understanding of the Bible's original languages
-  - Known for its scholarly approach and dedication to capturing the literary and cultural nuances of the original Hebrew and Greek texts of the Scriptures 
-  
-
-### Markdown
-
-- Designed for Seamless Usage with your favourite Markdown editor: [Obsidian](https://obsidian.md/), [Typora](https://typora.io/), [Logseq](https://logseq.com/), [Tara](https://tara-notes.com/), [VSCode](https://code.visualstudio.com/), etc.
-  - Your thoughts are yours
-  - Your knowledge should last
-  - Your mind is unique
-- Interlinked Files for Easy Navigation and Reference
-- Supporting Multi-Language Translations for Broader Access
-
-### Easy to use
-- Just Cloning the Bible in your Obsidian [Vault](https://help.obsidian.md/Getting+started/Create+a+vault) and Enjoy!
-- Adding your own Notes and Thoughts
-- Incorporating Historical Context to Deepen Interpretation
-- Connecting Verses to Other Books and Chapters
-- Exploring Symbolism and Allegorical Interpretations
-  
-## Get Involved
-
-- Fork the Repository to Initiate Contributions
-- Create a New Branch for Your Changes
-- Make Your Enhancements and Submit a Pull Request
-
-## Connect and Communicate
-
-- Contribute Corrections, Suggestions, and Enhancements in the [Issues Section](https://github.com/jesuserro/CatholicBible/issues)
-- Join a Community of Enthusiasts Exploring the Bible's Depth, Engage in Conversations and Share Insights in the [Discussions Forum](https://github.com/jesuserro/CatholicBible/discussions)
-
-## License
-This project is available to everyone under the standard **[MIT LICENSE](LICENSE)**, driven by faith and service to Jesus Christ.
-
+See [Contributing](CONTRIBUTING.md) to work on the project.
