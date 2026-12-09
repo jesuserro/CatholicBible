@@ -15,12 +15,13 @@ version, and rights information. See the [roadmap](docs/roadmap.md).
 
 ## Current status
 
-v0.1.0 establishes governance, an inventory of existing material, and
-repository checks. The current tree contains historical indexes, book lists,
-and short Scripture extracts. Database, ingestion, publication, and study
-interfaces are future work. The planned CLI, Python package, and database
-use the technical name `sacra73`. The domain [sacra73.com](https://sacra73.com)
-is registered. The website has yet to launch.
+The v0.1.1 candidate adds a reproducible audit of the historical Markdown
+and a 73-book [English and Spanish catalogue](docs/catalogue.md). Run
+`uv sync --locked`, then use `make audit` for JSON audit findings or
+`make catalogue` to build a local CSV and JSON candidate in
+`dist/catalogue/`. Catalogue publication and the proposed CC0 designation
+are pending Director acceptance. Database, text ingestion, and study
+interfaces are future work.
 
 - English paths: [general index](en/index.md), [book list](en/books.md),
   [Genesis](en/Gn/index.md), [John](en/Jn/Jn-index.md)

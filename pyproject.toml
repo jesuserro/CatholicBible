@@ -1,6 +1,6 @@
 [project]
 name = "sacra73"
-version = "0.1.0"
+version = "0.1.1"
 requires-python = ">=3.13,<3.14"
 license = "Apache-2.0"
 dependencies = []
@@ -22,7 +22,8 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 all = "error"
 
 [tool.pyright]
-include = ["tests"]
+include = ["src", "tests"]
+extraPaths = ["src"]
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
 venvPath = "."
@@ -31,4 +32,5 @@ venv = ".venv"
 [tool.pytest.ini_options]
 minversion = "9.2"
 testpaths = ["tests"]
+pythonpath = ["src"]
 addopts = "--strict-config --strict-markers"

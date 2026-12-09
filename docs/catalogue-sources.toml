@@ -1,0 +1,29 @@
+[local_export]
+allow = ["sacra73-book-metadata"]
+publication_status = "pending-director-acceptance"
+
+[sources.sacra73-book-metadata]
+revision = "0.1.0"
+role = "project-authored-basic-metadata"
+status = "local-candidate"
+proposed_license = "CC0-1.0"
+sha256 = "de0ad21491f92fed57fed2f28aa3540ed4ba3e2447e06f09e0045d85cda969c4"
+verified_against = ["ccc-en", "ccc-es", "usfm-3.2"]
+
+[sources.ccc-en]
+revision = "Catechism of the Catholic Church, paragraph 120 (English)"
+url = "https://www.vatican.va/content/catechism/en/part_one/section_one/chapter_two/article_3/iv_the_canon_of_scripture.html"
+role = "verification-only"
+status = "excluded-as-export-input"
+
+[sources.ccc-es]
+revision = "Catecismo de la Iglesia Católica, párrafo 120 (Spanish)"
+url = "https://press.vatican.va/archive/catechism_sp/p1s1c2a3_sp.html"
+role = "verification-only"
+status = "excluded-as-export-input"
+
+[sources."usfm-3.2"]
+revision = "USFM 3.2 Book Identifiers"
+url = "https://docs.usfm.bible/usfm/3.2/doc/books.html"
+role = "verification-only"
+status = "excluded-as-export-input"

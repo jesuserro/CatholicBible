@@ -4,3 +4,5 @@ LICENSES/CC-BY-4.0.txt whitespace=-blank-at-eof
 
 /en export-ignore
 /es export-ignore
+
+/src/sacra73/books.tsv text eol=lf

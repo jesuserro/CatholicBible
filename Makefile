@@ -4,9 +4,9 @@ GITLEAKS := $(or $(wildcard .tools/bin/gitleaks),gitleaks)
 OSV_SCANNER := $(or $(wildcard .tools/bin/osv-scanner),osv-scanner)
 TAPLO := $(or $(wildcard .tools/bin/taplo),taplo)
 ACTIONLINT := $(or $(wildcard .tools/bin/actionlint),actionlint)
-AUTHORED_TOML := pyproject.toml .project.toml docs/sources.toml
+AUTHORED_TOML := pyproject.toml .project.toml docs/sources.toml docs/catalogue-sources.toml
 
-.PHONY: check
+.PHONY: check audit catalogue
 check:
 	@version="$$( $(TAPLO) --version )" && test "$$version" = "taplo 0.10.0"
 	$(TAPLO) check $(AUTHORED_TOML)
@@ -14,9 +14,9 @@ check:
 	@version="$$( $(ACTIONLINT) -version )" && printf '%s\n' "$$version" | grep -Fxq '1.7.12'
 	$(ACTIONLINT) .github/workflows/check.yml
 	$(UV) sync --locked
-	$(UV) run --no-sync ruff format --check
-	$(UV) run --no-sync ruff check
-	$(UV) run --no-sync ty check
+	$(UV) run --no-sync ruff format --check src tests
+	$(UV) run --no-sync ruff check src tests
+	$(UV) run --no-sync ty check src tests
 	$(UV) run --no-sync pyright
 	$(UV) run --no-sync pytest
 	git diff --check
@@ -25,3 +25,9 @@ check:
 	$(GITLEAKS) git --redact=100 --ignore-gitleaks-allow --no-banner .
 	@version="$$( $(OSV_SCANNER) --version )" && printf '%s\n' "$$version" | grep -Fxq 'osv-scanner version: 2.7.1'
 	$(OSV_SCANNER) scan source --lockfile=uv.lock --all-vulns
+
+audit:
+	@PYTHONPATH=src $(UV) run --no-sync python -m sacra73.audit
+
+catalogue:
+	PYTHONPATH=src $(UV) run --no-sync python -m sacra73.catalogue
