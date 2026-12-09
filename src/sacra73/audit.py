@@ -260,6 +260,7 @@ def inspect_file(
 
 def audit() -> dict[str, object]:
     books = load_books(Path(__file__).with_name("books.tsv").read_bytes())
+    # Resolve legacy names to Sacra73 IDs from the same catalogue used for export.
     spanish = {normalized(book["es"]): book["id"] for book in books}
     inventory = tomllib.loads((ROOT / "docs/sources.toml").read_text("utf-8"))
     paths = sorted(

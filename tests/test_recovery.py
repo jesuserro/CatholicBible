@@ -94,43 +94,9 @@ def test_canon_rejects_duplicate_and_incomplete_rows() -> None:
         catalogue.load_books(b"".join([b"ZZZ\tUnknown\tDesconocido\n", *rows[1:]]))
 
 
-@pytest.mark.parametrize(
-    ("old", "new", "error"),
-    [
-        (
-            'allow = ["sacra73-book-metadata"]',
-            'allow = ["legacy-navarra-index"]',
-            "allowlisted",
-        ),
-        ('allow = ["sacra73-book-metadata"]', "allow = []", "allowlisted"),
-        ('status = "local-candidate"', 'status = "pending"', "unapproved"),
-        ('revision = "0.1.0"', 'revision = "0.2.0"', "unapproved"),
-        ("[sources.ccc-en]", "[sources.unknown]", "unexpected or missing"),
-    ],
-)
-def test_candidate_denies_unapproved_sources(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, old: str, new: str, error: str
-) -> None:
-    registry = (ROOT / "docs/catalogue-sources.toml").read_text("utf-8")
-    (tmp_path / "docs").mkdir()
-    (tmp_path / "docs/catalogue-sources.toml").write_text(
-        registry.replace(old, new), "utf-8"
-    )
-    monkeypatch.setattr(catalogue, "ROOT", tmp_path)
-    with pytest.raises(ValueError, match=error):
-        catalogue.main()
-    assert not (tmp_path / "dist").exists()
-
-
-def test_candidate_exports_from_archive_without_legacy(tmp_path: Path) -> None:
-    archive = subprocess.check_output(["git", "archive", "HEAD"], cwd=ROOT)
-    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-        assert not any(
-            name.split("/")[0] in {"en", "es", "dist"} for name in tar.getnames()
-        )
-
+@pytest.fixture
+def export_checkout(tmp_path: Path) -> Path:
     # Stage only the exact authored runtime inputs. This also works before commit.
-    (tmp_path / "src/sacra73").mkdir(parents=True)
     for name in (
         "src/sacra73/__init__.py",
         "src/sacra73/catalogue.py",
@@ -142,15 +108,105 @@ def test_candidate_exports_from_archive_without_legacy(tmp_path: Path) -> None:
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((ROOT / name).read_bytes())
+    return tmp_path
 
-    directory = tmp_path / "dist/catalogue"
+
+@pytest.mark.parametrize(
+    ("old", "new", "error"),
+    [
+        (
+            'allow = ["sacra73-book-metadata"]',
+            'allow = ["legacy-navarra-index"]',
+            "allowlist",
+        ),
+        ('allow = ["sacra73-book-metadata"]', "allow = []", "allowlist"),
+        ('status = "approved"', 'status = "pending"', "unapproved"),
+        ('date = "2026-12-09"', "", "unapproved"),
+        (
+            'scope = "Sacra73-authored basic factual book metadata only"',
+            'scope = "all sources"',
+            "unapproved",
+        ),
+        ('formats = ["CSV", "JSON"]', 'formats = ["CSV", "JSON", "Markdown"]', "scope"),
+        ('revision = "0.1.0"', 'revision = "0.2.0"', "unapproved"),
+        ("[sources.ccc-en]", "[sources.unknown]", "unexpected or missing"),
+    ],
+)
+def test_export_denies_unapproved_sources(
+    export_checkout: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    old: str,
+    new: str,
+    error: str,
+) -> None:
+    registry_path = export_checkout / "docs/catalogue-sources.toml"
+    registry = registry_path.read_text("utf-8")
+    assert old in registry
+    registry_path.write_text(registry.replace(old, new), "utf-8")
+    monkeypatch.setattr(catalogue, "ROOT", export_checkout)
+    with pytest.raises(ValueError, match=error):
+        catalogue.main()
+    assert not (export_checkout / "dist").exists()
+
+
+@pytest.mark.parametrize("repin_registry", [False, True])
+def test_export_rejects_changed_bytes(
+    export_checkout: Path, monkeypatch: pytest.MonkeyPatch, repin_registry: bool
+) -> None:
+    book_path = export_checkout / "src/sacra73/books.tsv"
+    original = book_path.read_bytes()
+    changed = original.replace(b"Genesis", b"Changed")
+    book_path.write_bytes(changed)
+    if repin_registry:
+        registry = export_checkout / "docs/catalogue-sources.toml"
+        registry.write_text(
+            registry.read_text("utf-8").replace(
+                hashlib.sha256(original).hexdigest(),
+                hashlib.sha256(changed).hexdigest(),
+            ),
+            "utf-8",
+        )
+    monkeypatch.setattr(catalogue, "ROOT", export_checkout)
+    with pytest.raises(
+        ValueError, match=r"approved SHA-256|rights decision is unapproved"
+    ):
+        catalogue.main()
+    assert not (export_checkout / "dist").exists()
+
+
+def test_export_refuses_extra_files(
+    export_checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    directory = export_checkout / "dist/catalogue"
+    directory.mkdir(parents=True)
+    (directory / "unrelated.txt").write_text("extra", "utf-8")
+    monkeypatch.setattr(catalogue, "ROOT", export_checkout)
+    with pytest.raises(ValueError, match="unexpected catalogue output entry"):
+        catalogue.main()
+    assert sorted(path.name for path in directory.iterdir()) == ["unrelated.txt"]
+
+
+def test_export_from_checkout_without_legacy(export_checkout: Path) -> None:
+    archive = subprocess.check_output(["git", "archive", "HEAD"], cwd=ROOT)
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        assert not any(
+            name.split("/")[0] in {"en", "es", "dist"} for name in tar.getnames()
+        )
+
+    directory = export_checkout / "dist/catalogue"
     cmd = [sys.executable, "-m", "sacra73.catalogue"]
     subprocess.run(
-        cmd, check=True, cwd=tmp_path, env={"PYTHONPATH": "src", "PYTHONHASHSEED": "1"}
+        cmd,
+        check=True,
+        cwd=export_checkout,
+        env={"PYTHONPATH": "src", "PYTHONHASHSEED": "1"},
     )
     files = {path.name: path.read_bytes() for path in directory.iterdir()}
     subprocess.run(
-        cmd, check=True, cwd=tmp_path, env={"PYTHONPATH": "src", "PYTHONHASHSEED": "2"}
+        cmd,
+        check=True,
+        cwd=export_checkout,
+        env={"PYTHONPATH": "src", "PYTHONHASHSEED": "2"},
     )
     assert files == {path.name: path.read_bytes() for path in directory.iterdir()}
     assert set(files) == {
@@ -177,7 +233,21 @@ def test_candidate_exports_from_archive_without_legacy(tmp_path: Path) -> None:
     ]
     assert all(set(row) == {"id", "en", "es", "testament", "position"} for row in rows)
     manifest = json.loads(files["manifest.json"])
-    assert manifest["publication_status"] == "pending-director-acceptance"
-    assert manifest["proposed_license"] == "CC0-1.0"
+    assert manifest["id_namespace"] == "sacra73"
+    assert manifest["license"] == "CC0-1.0"
+    assert manifest["approval"] == {
+        "reviewer": "Sacra73 Director",
+        "date": "2026-12-09",
+        "scope": "Sacra73-authored basic factual book metadata only",
+    }
+    assert manifest["public_export"] == {
+        "allow": ["sacra73-book-metadata"],
+        "distribution": "public",
+        "formats": ["CSV", "JSON"],
+    }
+    ids = {row["en"]: row["id"] for row in rows}
+    assert ids["Esther"] == "EST"
+    assert ids["Daniel"] == "DAN"
+    assert not {"ESG", "DAG"} & set(ids.values())
     assert manifest["coverage"] == {"OT": 46, "NT": 27, "languages": ["en", "es"]}
-    assert b"pending Director acceptance" in files["NOTICE.txt"]
+    assert b"Approved by Sacra73 Director on 2026-12-09" in files["NOTICE.txt"]

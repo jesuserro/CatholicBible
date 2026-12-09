@@ -1,14 +1,20 @@
-[local_export]
+[public_export]
 allow = ["sacra73-book-metadata"]
-publication_status = "pending-director-acceptance"
+distribution = "public"
+formats = ["CSV", "JSON"]
 
 [sources.sacra73-book-metadata]
 revision = "0.1.0"
 role = "project-authored-basic-metadata"
-status = "local-candidate"
-proposed_license = "CC0-1.0"
-sha256 = "de0ad21491f92fed57fed2f28aa3540ed4ba3e2447e06f09e0045d85cda969c4"
+status = "approved"
+license = "CC0-1.0"
+sha256 = "f1a5d4dae1dc3d08f010111683182b32c878933b133fe2a14da84eaca78dc5bd"
 verified_against = ["ccc-en", "ccc-es", "usfm-3.2"]
+
+[sources.sacra73-book-metadata.approval]
+reviewer = "Sacra73 Director"
+date = "2026-12-09"
+scope = "Sacra73-authored basic factual book metadata only"
 
 [sources.ccc-en]
 revision = "Catechism of the Catholic Church, paragraph 120 (English)"

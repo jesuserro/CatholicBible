@@ -11,13 +11,26 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE_ID = "sacra73-book-metadata"
 VERIFIERS = ["ccc-en", "ccc-es", "usfm-3.2"]
 DATASET_VERSION = "0.1.0"
+ID_NAMESPACE = "sacra73"
+LICENSE = "CC0-1.0"
+APPROVED_SHA256 = "f1a5d4dae1dc3d08f010111683182b32c878933b133fe2a14da84eaca78dc5bd"
+PUBLIC_EXPORT = {
+    "allow": [SOURCE_ID],
+    "distribution": "public",
+    "formats": ["CSV", "JSON"],
+}
+APPROVAL = {
+    "reviewer": "Sacra73 Director",
+    "date": "2026-12-09",
+    "scope": "Sacra73-authored basic factual book metadata only",
+}
 NOTICE_SHA256 = "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
 # Compact lists for reviewing canon membership.
 OT = frozenset(
     (  # noqa: SIM905
         "GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR "
-        "NEH TOB JDT ESG JOB PSA PRO ECC SNG WIS SIR ISA JER LAM BAR "
-        "EZK DAG HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL 1MA "
+        "NEH TOB JDT EST JOB PSA PRO ECC SNG WIS SIR ISA JER LAM BAR "
+        "EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL 1MA "
         "2MA "
     ).split()
 )
@@ -73,31 +86,26 @@ def json_bytes(value: object) -> bytes:
     ).encode()
 
 
-def candidate_files() -> dict[str, bytes]:
+def export_files() -> dict[str, bytes]:
     registry = tomllib.loads((ROOT / "docs/catalogue-sources.toml").read_text("utf-8"))
-    status = "pending-director-acceptance"
-    if registry.get("local_export") != {
-        "allow": [SOURCE_ID],
-        "publication_status": status,
-    }:
-        raise ValueError(
-            "catalogue source is not allowlisted for local candidate export"
-        )
-    sources = registry["sources"]
+    if registry.get("public_export") != PUBLIC_EXPORT:
+        raise ValueError("unapproved public export scope or source allowlist")
+    sources = registry.get("sources", {})
     if set(sources) != {SOURCE_ID, *VERIFIERS}:
         raise ValueError("unexpected or missing source in catalogue registry")
-    data = Path(__file__).with_name("books.tsv").read_bytes()
     if sources[SOURCE_ID] != {
         "revision": DATASET_VERSION,
         "role": "project-authored-basic-metadata",
-        "status": "local-candidate",
-        "proposed_license": "CC0-1.0",
-        "sha256": sha256(data),
+        "status": "approved",
+        "license": LICENSE,
+        "sha256": APPROVED_SHA256,
         "verified_against": VERIFIERS,
+        "approval": APPROVAL,
     }:
-        raise ValueError(
-            "catalogue source revision or local rights decision is unapproved"
-        )
+        raise ValueError("catalogue source revision or rights decision is unapproved")
+    data = (ROOT / "src/sacra73/books.tsv").read_bytes()
+    if sha256(data) != APPROVED_SHA256:
+        raise ValueError("catalogue bytes differ from the approved SHA-256")
     for key in VERIFIERS:
         source = sources[key]
         if (
@@ -125,17 +133,19 @@ def candidate_files() -> dict[str, bytes]:
         "books.json": json_bytes(books),
         "CC0-1.0.txt": terms,
         "NOTICE.txt": (
-            b"Sacra73 book metadata. Proposed designation: CC0-1.0.\n"
-            b"Local review candidate. Publication and CC0 designation "
-            b"pending Director acceptance.\n"
-        ),
+            f"Sacra73 book metadata. License: {LICENSE}.\n"
+            f"Approved by {APPROVAL['reviewer']} on {APPROVAL['date']}.\n"
+            f"Public CSV and JSON distribution covers {APPROVAL['scope']}.\n"
+        ).encode(),
         "manifest.json": json_bytes(
             {
                 "software_version": software["project"]["version"],
                 "dataset_version": DATASET_VERSION,
                 "schema_version": 1,
-                "publication_status": status,
-                "proposed_license": "CC0-1.0",
+                "id_namespace": ID_NAMESPACE,
+                "license": LICENSE,
+                "public_export": PUBLIC_EXPORT,
+                "approval": APPROVAL,
                 "coverage": {"OT": 46, "NT": 27, "languages": ["en", "es"]},
                 "source": SOURCE_ID,
                 "sources": sources,
@@ -150,9 +160,14 @@ def candidate_files() -> dict[str, bytes]:
 
 
 def main() -> None:
-    files = candidate_files()
+    files = export_files()
     directory = ROOT / "dist" / "catalogue"
+    if directory.parent.is_symlink() or directory.is_symlink():
+        raise ValueError("catalogue output must use a local directory")
     directory.mkdir(parents=True, exist_ok=True)
+    for path in directory.iterdir():
+        if path.name not in files or path.is_symlink() or not path.is_file():
+            raise ValueError(f"unexpected catalogue output entry: {path.name}")
     for name, content in files.items():
         (directory / name).write_bytes(content)
 

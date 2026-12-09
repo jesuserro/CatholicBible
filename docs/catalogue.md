@@ -1,6 +1,6 @@
 # Canonical book catalogue
 
-The candidate contains 73 book identities, with 46 Old Testament and 27 New
+The catalogue contains 73 book identities, with 46 Old Testament and 27 New
 Testament rows. Each row has a one-based project position, a stable
 language-neutral ID, a testament code, and English and Spanish short names.
 
@@ -16,11 +16,13 @@ Zechariah and Nahúm). Jeremiah and Lamentations have separate identities.
 The project order starts with the Pentateuch, then historical books through
 Esther, wisdom books, prophets, and the two Maccabees books. The New Testament
 follows the conventional sequence from Matthew to Revelation. The position
-is a display order and the three-character ID is the persistent identifier.
-Sacra73 uses `BAR` inclusive of the Letter of Jeremiah and chooses `ESG` and
-`DAG` as its IDs for Esther and Daniel including the additions. The catalogue
-makes no statement about a specific Greek text or versification. It counts
-none of the additions as separate books.
+is a display order. The three-character ID belongs to the `sacra73` namespace
+and identifies a book independently of edition or versification. Sacra73
+uses `BAR` inclusive of the Letter of Jeremiah and `EST` and `DAN` for Esther
+and Daniel with the Catholic additions integrated. The namespace carries no
+equivalence claim for the Hebrew USFM identifiers of the same spelling.
+USFM's Greek edition codes `ESG` and `DAG` and other source segment codes are
+reserved for source mappings in future waves.
 [USFM 3.2 Book Identifiers](https://docs.usfm.bible/usfm/3.2/doc/books.html)
 
 ## Provenance and rights decision
@@ -30,12 +32,11 @@ none of the additions as separate books.
 | Vatican, Catechism §120 (English) | Canon membership and English book-name equivalents | Verification only. No source prose or third-party redistribution rights asserted. |
 | Holy See Press Office, Catechism §120 (Spanish) | Canon membership and Spanish book-name equivalents | Verification only. No source prose or third-party redistribution rights asserted. |
 | USFM 3.2 Book Identifiers | Identifier spellings and the convention for Baruch and integrated Esther and Daniel | Verification only. No source descriptions or table reproduced. |
-| Sacra73 authored metadata, dataset 0.1.0 | Names, IDs, testament and project order | Authorized for local CSV and JSON candidate generation. CC0-1.0 proposed for these basic facts, pending Director acceptance and separate publication approval. |
+| Sacra73 authored metadata, dataset 0.1.0 | Names, IDs, testament and project order | Approved by the Sacra73 Director on 2026-12-09 under CC0-1.0 for public CSV and JSON distribution of this exact metadata revision. |
 
-The assignment supplies local generation authority. The
-[candidate registry](catalogue-sources.toml) records the source revision,
-verification URLs and roles, SHA-256 of the project-authored input, and the
-local-only allowlist. The verification sources are documentation references.
+The [source registry](catalogue-sources.toml) records the approval, exact
+source revision and input SHA-256, public CSV and JSON allowlist, and
+verification URLs and roles. The verification sources are documentation references.
 The exporter reads the fixed project TSV, the registry, software version, and
 the local CC0 terms. The [historical source inventory](sources.toml) and the
 [public rights gate](rights.md) continue to govern legacy and release material.
@@ -43,11 +44,13 @@ the local CC0 terms. The [historical source inventory](sources.toml) and the
 ## Local build
 
 Run `uv sync --locked` and `make catalogue`. The output is ignored by Git
-under `dist/catalogue/`. It contains `books.csv`, `books.json`,
+under `dist/catalogue/`. The exporter refuses unexpected entries in that
+directory. A fresh delivery build contains `books.csv`, `books.json`,
 `manifest.json`, `NOTICE.txt`, `CC0-1.0.txt`, and `SHA256SUMS`. Both data
 files follow project position, use UTF-8 and LF, and carry the same fields.
 JSON keys and checksum filenames are sorted. The manifest records software,
-dataset and schema versions, coverage, provenance and proposed terms.
+dataset and schema versions, namespace, coverage, provenance, approval scope
+and license.
 Input bytes are pinned separately from the output checksums and the build
 uses no clock or network. Verify from the output directory with
 `sha256sum -c SHA256SUMS`.

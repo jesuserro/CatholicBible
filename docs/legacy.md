@@ -92,7 +92,8 @@ the legacy trees, so running this audit requires a checkout.
   outside this check. All 141 target occurrences lack exact destinations.
   The Spanish list has 73 lines and 75 targets because lines 36 and 38 each
   contain two names for one book. Canonical coverage compares labels to the
-  catalogue using case and accent folding and documented aliases in the code.
+  catalogue using case and accent folding and documented aliases in the code. Esther and Daniel
+  resolve to the Sacra73 identities `EST` and `DAN`.
   The audit strips Spanish editorial title wrappers and optional annotations
   from top-level general index labels. All 73 books map in both general indexes
   and the Spanish list. The English list maps 66 and lacks `1MA`, `2MA`, `BAR`,

@@ -18,10 +18,11 @@ version, and rights information. See the [roadmap](docs/roadmap.md).
 The v0.1.1 candidate adds a reproducible audit of the historical Markdown
 and a 73-book [English and Spanish catalogue](docs/catalogue.md). Run
 `uv sync --locked`, then use `make audit` for JSON audit findings or
-`make catalogue` to build a local CSV and JSON candidate in
-`dist/catalogue/`. Catalogue publication and the proposed CC0 designation
-are pending Director acceptance. Database, text ingestion, and study
-interfaces are future work.
+`make catalogue` to build CSV and JSON delivery files locally in
+`dist/catalogue/`. The Director approved the Sacra73-authored book metadata
+under CC0-1.0 for public CSV and JSON distribution on 2026-12-09. This
+candidate is staged locally for release review. Database, text ingestion,
+and study interfaces are future work.
 
 - English paths: [general index](en/index.md), [book list](en/books.md),
   [Genesis](en/Gn/index.md), [John](en/Jn/Jn-index.md)
