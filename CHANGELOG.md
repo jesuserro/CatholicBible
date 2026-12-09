@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.1.1 candidate
+
+- Added a deterministic audit and correction ledger for the ten inherited Markdown files.
+- Added a bilingual book catalogue with Sacra73 canonical IDs, including `EST` and `DAN` for books with Catholic additions, and a rights-gated CSV and JSON build.
+- Recorded the Director’s 2026-12-09 CC0-1.0 approval for public CSV and JSON distribution of the authored basic metadata.
+- Added audit, archive, and export integrity checks to the shared validation gate.
+
+See the [v0.1.1 candidate notes](releases/v0.1.1.md) for scope and rights status.
+
 ## v0.1.0
 
 - Established project governance, architecture decisions, and the roadmap.

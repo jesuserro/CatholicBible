@@ -7,7 +7,7 @@ its artifacts are separate gates.
 | Version | Scope and acceptance |
 | --- | --- |
 | v0.1 | Project foundations and governance. Preserve legacy bytes, document rights and architecture, and validate the exact commit. |
-| v0.1.1 | Legacy Markdown Recovery & Data Quality. Establish a reproducible audit, review anomalies, and prepare an early public canonical book catalogue containing only authorized project-owned metadata. |
+| v0.1.1 | Legacy Markdown Recovery & Data Quality. Establish a reproducible audit, review anomalies, and prepare a bilingual catalogue containing only approved project-authored basic metadata. |
 | v0.2 | PostgreSQL foundations. Verify PostgreSQL 19 and Liquibase, establish reproducible migrations, and test with Python, Psycopg, and pytest. |
 | v0.3 | Text. Ingest a cleared edition with reproducible checks and verified passage mappings. Publish early complete text distributions once canon coverage and redistribution rights are verified. |
 | v0.4 | Index. Establish reviewed editorial structure and passage links with traceable provenance. |
@@ -34,6 +34,9 @@ observations. Confirm each proposed correction against evidence before
 applying it to a derived representation. Keep unresolved cases visible.
 Validate the catalogue against all 73 canonical books and verify stable,
 unique identifiers, metadata provenance, and clearance before public export.
+The Director approved the [legacy audit](legacy.md) and cleared the pinned
+[bilingual catalogue](catalogue.md) metadata for CC0-1.0 and public CSV and JSON
+distribution on 2026-12-09. The delivery files are staged for release review.
 Exclude Navarra-derived text, unidentified John extracts, and legacy
 copyrighted editorial content from packages and releases.
 

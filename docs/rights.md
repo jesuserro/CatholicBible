@@ -36,8 +36,14 @@ intended format, and use, with the required attribution and notices. Deny
 export when provenance, permission, scope, or approval is missing, unknown,
 expired, ambiguous, or conflicting. Apply the same rule to every input in
 combined or derived material. The Navarra index and unidentified Bible
-extracts are quarantined from new release artifacts until cleared. There is
-no exporter in v0.1.
+extracts are quarantined from new release artifacts until cleared.
+
+On 2026-12-09, the Sacra73 Director approved CC0-1.0 and public CSV and JSON
+distribution for the pinned revision of Sacra73-authored basic factual book
+metadata. The [catalogue registry](catalogue-sources.toml) records that
+decision and its scope. The EUNSA rights request is pending a response.
+Approval of a code revision and clearance of its underlying content are
+separate decisions.
 
 ## Content identity and editorial review
 
