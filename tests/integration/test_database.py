@@ -1,0 +1,379 @@
+# SPDX-License-Identifier: Apache-2.0
+import csv
+import io
+import json
+import os
+import secrets
+import subprocess
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from uuid import uuid4
+
+import psycopg
+import pytest
+
+from sacra73 import catalogue
+from sacra73.ingest import CANON, RELEASE_DIGESTS, RELEASE_MANIFEST, load_catalogue
+
+pytestmark = pytest.mark.database
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@dataclass(frozen=True)
+class Database:
+    compose: list[str]
+    env: dict[str, str]
+    port: int = 0
+
+    def run(self, *args: str, data: bytes | None = None) -> bytes:
+        result = subprocess.run(
+            [*self.compose, *args],
+            cwd=ROOT,
+            env=self.env,
+            input=data,
+            capture_output=True,
+            timeout=300,
+            check=False,
+        )
+        if result.returncode:
+            diagnostic = result.stderr.decode(errors="replace") + result.stdout.decode(
+                errors="replace"
+            )
+            for key, value in self.env.items():
+                if key.startswith("S73_"):
+                    diagnostic = diagnostic.replace(value, "[redacted]")
+            pytest.fail(f"Compose {args[0]} exited {result.returncode}\n{diagnostic}")
+        return result.stdout
+
+    def connect(
+        self, role: str, *, dbname: str = "sacra73"
+    ) -> psycopg.Connection[tuple[object, ...]]:
+        return psycopg.connect(
+            host="127.0.0.1",
+            hostaddr="127.0.0.1",
+            port=self.port,
+            dbname=dbname,
+            user=f"s73_{role}",
+            password=self.env[f"S73_{role.upper()}_PASSWORD"],
+            connect_timeout=5,
+            sslmode="disable",
+        )
+
+
+@pytest.fixture(scope="module")
+def database() -> Iterator[Database]:
+    project = f"sacra73-db-test-{uuid4().hex[:12]}"
+    compose = [
+        "docker",
+        "compose",
+        "--profile",
+        "migration",
+        "--env-file",
+        "/dev/null",
+        "-f",
+        "compose.test.yml",
+        "-p",
+        project,
+    ]
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("COMPOSE_")
+    }
+    env.update(
+        {
+            f"S73_{role}_PASSWORD": secrets.token_hex(24)
+            for role in ("ADMIN", "OWNER", "INGEST", "READER")
+        }
+    )
+    setup = Database(compose, env)
+    config = json.loads(setup.run("config", "--format", "json", "--no-interpolate"))
+    assert config["name"] == project
+    assert config["volumes"]["pgdata"]["name"] == f"{project}_pgdata"
+    assert not config["volumes"]["pgdata"].get("external")
+    assert config["networks"]["default"]["name"] == f"{project}_default"
+    assert not config["networks"]["default"].get("external")
+    assert [
+        (mount["source"], mount["target"])
+        for mount in config["services"]["db"]["volumes"]
+        if mount["type"] == "volume"
+    ] == [("pgdata", "/var/lib/postgresql")]
+    assert config["services"]["migrate"]["environment"]["LIQUIBASE_COMMAND_URL"] == (
+        "jdbc:postgresql://db:5432/sacra73"
+    )
+    ports = config["services"]["db"]["ports"]
+    assert len(ports) == 1
+    assert ports[0]["host_ip"] == "127.0.0.1"
+    assert "published" not in ports[0]
+    assert all(
+        mount["source"].startswith(str(ROOT / "db") + "/") and mount["read_only"]
+        for service in config["services"].values()
+        for mount in service.get("volumes", [])
+        if mount["type"] == "bind"
+    )
+    try:
+        setup.run("up", "-d", "--wait", "--wait-timeout", "60", "db")
+        address = setup.run("port", "db", "5432").decode().strip()
+        host, port = address.split(":")
+        assert host == "127.0.0.1"
+        yield Database(compose, env, int(port))
+    finally:
+        setup.run("down", "--volumes", "--timeout", "5")
+
+
+def records(conn: psycopg.Connection[tuple[object, ...]]) -> list[dict[str, object]]:
+    return [
+        dict(position=position, id=book_id, testament=testament, en=en, es=es)
+        for position, book_id, testament, en, es in conn.execute(
+            """
+            SELECT m.position, m.book_id, m.testament, en.label, es.label
+            FROM scripture.canon_member m
+            JOIN scripture.book_name en USING (canon_id, book_id)
+            JOIN scripture.book_name es USING (canon_id, book_id)
+            WHERE m.canon_id = %s AND en.language = 'en' AND es.language = 'es'
+            ORDER BY m.position
+            """,
+            (CANON,),
+        )
+    ]
+
+
+def check_passages(owner: psycopg.Connection[tuple[object, ...]]) -> None:
+    owner.execute(
+        """
+        INSERT INTO source.revision VALUES ('test', '1', repeat('0',64), 'synthetic');
+        INSERT INTO scripture.versification VALUES
+            ('source-v','1','test','1'), ('target-v','1','test','1');
+        INSERT INTO scripture.chapter VALUES
+            ('source-v','1','GEN',1), ('target-v','1','GEN',1),
+            ('target-v','1','EXO',1);
+        INSERT INTO scripture.verse VALUES
+            ('source-v','1','GEN',1,1,0), ('source-v','1','GEN',1,2,0),
+            ('target-v','1','GEN',1,1,1), ('target-v','1','GEN',1,1,2),
+            ('target-v','1','EXO',1,1,0);
+        INSERT INTO scripture.edition VALUES ('synthetic','test','1','source-v','1');
+        INSERT INTO scripture.verse_text VALUES
+            ('synthetic','test','1','source-v','1','GEN',1,1,0,'native','i','a',NULL,'fixture');
+        INSERT INTO scripture.passage VALUES
+            ('single','source-v','1'), ('missing','source-v','1'),
+            ('segments','target-v','1');
+        INSERT INTO scripture.passage_span VALUES
+            ('single','source-v','1',1,'GEN',1,1,0,1,1,0),
+            ('missing','source-v','1',1,'GEN',1,2,0,1,2,0),
+            ('segments','target-v','1',1,'GEN',1,1,1,1,1,2),
+            ('segments','target-v','1',2,'EXO',1,1,0,1,1,0);
+        INSERT INTO scripture.passage_mapping VALUES
+            ('split','test','1','single','source-v','1','segments','target-v','1','split'),
+            ('join','test','1','segments','target-v','1','single','source-v','1','join'),
+            ('omit','test','1','missing','source-v','1',NULL,'target-v','1','omission');
+        """
+    )
+    assert owner.execute(
+        "SELECT position, book_id FROM scripture.passage_span"
+        " WHERE passage_id = 'segments' ORDER BY position"
+    ).fetchall() == [(1, "GEN"), (2, "EXO")]
+    with pytest.raises(psycopg.errors.CheckViolation), owner.transaction():
+        owner.execute(
+            "INSERT INTO scripture.passage_span"
+            " VALUES ('segments','target-v','1',3,'GEN',1,1,2,1,1,1)"
+        )
+    with pytest.raises(psycopg.errors.CheckViolation), owner.transaction():
+        owner.execute(
+            "UPDATE scripture.passage_mapping SET to_passage = NULL"
+            " WHERE mapping_id = 'split'"
+        )
+    assert owner.execute(
+        "SELECT count(*) FROM source.publication_approval WHERE source_id = 'test'"
+    ).fetchone() == (0,)
+    owner.rollback()
+
+
+def test_postgresql_foundation(
+    database: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PGHOSTADDR", "192.0.2.1")
+    database.run("run", "--rm", "--build", "migrate")
+    database.run("run", "--rm", "migrate")
+
+    with database.connect("owner") as owner:
+        assert owner.execute("SHOW server_version_num").fetchone() == ("190000",)
+        assert owner.execute("SELECT id FROM databasechangelog").fetchall() == [
+            ("001-foundation",)
+        ]
+        for role in ("s73_owner", "s73_ingest", "s73_reader"):
+            assert owner.execute(
+                "SELECT rolsuper, rolcreatedb, rolcreaterole"
+                " FROM pg_roles WHERE rolname = %s",
+                (role,),
+            ).fetchone() == (False, False, False)
+        # Verify rollback preserves the unexpected row.
+        owner.execute(
+            "INSERT INTO source.revision VALUES ('other', '1', repeat('0',64), 'test')"
+        )
+        owner.execute("INSERT INTO scripture.book VALUES ('ZZZ')")
+        owner.execute(
+            "INSERT INTO scripture.canon_member"
+            " VALUES ('sacra73','ZZZ',1,'OT','other','1')"
+        )
+        owner.commit()
+        with (
+            database.connect("ingest") as ingest,
+            pytest.raises(ValueError, match="conflicting catalogue membership"),
+        ):
+            load_catalogue(ingest)
+        assert owner.execute("SELECT book_id FROM scripture.book").fetchall() == [
+            ("ZZZ",)
+        ]
+        assert owner.execute("SELECT count(*) FROM source.revision").fetchone() == (1,)
+        assert owner.execute(
+            "SELECT count(*) FROM source.publication_approval"
+        ).fetchone() == (0,)
+        owner.execute("DELETE FROM scripture.canon_member")
+        owner.execute("DELETE FROM scripture.book")
+        owner.execute("DELETE FROM source.revision")
+        owner.commit()
+
+    with database.connect("owner") as owner:
+        owner.execute(
+            "INSERT INTO source.revision"
+            " VALUES (%s, 'conflicting', repeat('0',64), 'test')",
+            (catalogue.SOURCE_ID,),
+        )
+        owner.commit()
+        with (
+            database.connect("ingest") as ingest,
+            pytest.raises(ValueError, match="conflicting catalogue source revision"),
+        ):
+            load_catalogue(ingest)
+        assert owner.execute("SELECT version FROM source.revision").fetchall() == [
+            ("conflicting",)
+        ]
+        owner.execute("DELETE FROM source.revision")
+
+    with database.connect("ingest") as ingest:
+        load_catalogue(ingest)
+        before = ingest.execute(
+            "SELECT xmin, * FROM scripture.book_name ORDER BY 2,3,4"
+        ).fetchall()
+        load_catalogue(ingest)
+        assert (
+            ingest.execute(
+                "SELECT xmin, * FROM scripture.book_name ORDER BY 2,3,4"
+            ).fetchall()
+            == before
+        )
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), ingest.transaction():
+            ingest.execute("DELETE FROM scripture.book")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), ingest.transaction():
+            ingest.execute("CREATE TABLE scripture.unexpected (id int)")
+
+    files = catalogue.export_files()
+    for name, digest in RELEASE_DIGESTS.items():
+        assert catalogue.sha256(files[name]) == digest
+    with database.connect("reader") as reader:
+        rows = records(reader)
+        assert rows == json.loads(files["books.json"])
+        assert [
+            {key: str(value) for key, value in row.items()} for row in rows
+        ] == list(csv.DictReader(io.StringIO(files["books.csv"].decode())))
+        assert Counter(row["testament"] for row in rows) == {"OT": 46, "NT": 27}
+        assert reader.execute(
+            "SELECT count(*) FROM scripture.book_name"
+        ).fetchone() == (146,)
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), reader.transaction():
+            reader.execute("INSERT INTO scripture.book VALUES ('ZZZ')")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), reader.transaction():
+            reader.execute("SELECT * FROM scripture.verse_text")
+
+    with database.connect("owner") as owner:
+        assert owner.execute(
+            "SELECT provenance_uri FROM source.revision"
+        ).fetchall() == [(RELEASE_MANIFEST,)]
+        with pytest.raises(psycopg.errors.CheckViolation), owner.transaction():
+            owner.execute("INSERT INTO scripture.book VALUES ('ESG')")
+        with pytest.raises(psycopg.errors.ForeignKeyViolation), owner.transaction():
+            owner.execute(
+                "INSERT INTO scripture.verse VALUES ('unknown','1','GEN',1,1,0)"
+            )
+        owner.execute(
+            "UPDATE source.publication_approval SET license = 'conflict'"
+            " WHERE format = 'CSV'"
+        )
+        owner.commit()
+        with (
+            database.connect("ingest") as ingest,
+            pytest.raises(ValueError, match="conflicting catalogue rights"),
+        ):
+            load_catalogue(ingest)
+        assert owner.execute(
+            "SELECT license FROM source.publication_approval WHERE format = 'CSV'"
+        ).fetchone() == ("conflict",)
+        owner.execute(
+            "UPDATE source.publication_approval SET license = 'CC0-1.0'"
+            " WHERE format = 'CSV'"
+        )
+
+    with database.connect("owner") as owner:
+        check_passages(owner)
+        assert owner.execute(
+            "SELECT count(*) FROM scripture.verse_text"
+        ).fetchone() == (0,)
+
+    archive = tmp_path / "catalogue.dump"
+    archive.write_bytes(
+        database.run("exec", "-T", "db", "pg_dump", "-U", "s73_owner", "-Fc", "sacra73")
+    )
+    database.run(
+        "exec",
+        "-T",
+        "db",
+        "createdb",
+        "-U",
+        "postgres",
+        "-O",
+        "s73_owner",
+        "s73_restore",
+    )
+    database.run(
+        "exec",
+        "-T",
+        "db",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "s73_restore",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-c",
+        "REVOKE ALL ON DATABASE s73_restore FROM PUBLIC;"
+        " GRANT CONNECT ON DATABASE s73_restore TO s73_ingest, s73_reader;"
+        " REVOKE ALL ON SCHEMA public FROM PUBLIC;",
+    )
+    database.run(
+        "exec",
+        "-T",
+        "db",
+        "pg_restore",
+        "-U",
+        "s73_owner",
+        "--exit-on-error",
+        "--single-transaction",
+        "-d",
+        "s73_restore",
+        data=archive.read_bytes(),
+    )
+    with database.connect("reader", dbname="s73_restore") as reader:
+        assert records(reader) == rows
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), reader.transaction():
+            reader.execute("INSERT INTO scripture.book VALUES ('ZZZ')")
+    with database.connect("owner", dbname="s73_restore") as owner:
+        assert owner.execute(
+            "SELECT format, license FROM source.publication_approval ORDER BY format"
+        ).fetchall() == [("CSV", "CC0-1.0"), ("JSON", "CC0-1.0")]
+        assert owner.execute("SELECT id FROM databasechangelog").fetchall() == [
+            ("001-foundation",)
+        ]

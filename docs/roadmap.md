@@ -7,7 +7,7 @@ its artifacts are separate gates.
 | Version | Scope and acceptance |
 | --- | --- |
 | v0.1 | Project foundations and governance. Preserve legacy bytes, document rights and architecture, and validate the exact commit. |
-| v0.1.1 | Legacy Markdown Recovery & Data Quality. Establish a reproducible audit, review anomalies, and prepare a bilingual catalogue containing only approved project-authored basic metadata. |
+| v0.1.1 | Published. Legacy Markdown Recovery & Data Quality established a reproducible audit and released the approved project-authored bilingual catalogue. |
 | v0.2 | PostgreSQL foundations. Verify PostgreSQL 19 and Liquibase, establish reproducible migrations, and test with Python, Psycopg, and pytest. |
 | v0.3 | Text. Ingest a cleared edition with reproducible checks and verified passage mappings. Publish early complete text distributions once canon coverage and redistribution rights are verified. |
 | v0.4 | Index. Establish reviewed editorial structure and passage links with traceable provenance. |
@@ -36,7 +36,8 @@ Validate the catalogue against all 73 canonical books and verify stable,
 unique identifiers, metadata provenance, and clearance before public export.
 The Director approved the [legacy audit](legacy.md) and cleared the pinned
 [bilingual catalogue](catalogue.md) metadata for CC0-1.0 and public CSV and JSON
-distribution on 2026-12-09. The delivery files are staged for release review.
+distribution on 2026-12-09. The [v0.1.1 release](https://github.com/jesuserro/sacra73/releases/tag/v0.1.1)
+publishes catalogue dataset 0.1.0. The EUNSA rights request is pending.
 Exclude Navarra-derived text, unidentified John extracts, and legacy
 copyrighted editorial content from packages and releases.
 
@@ -50,19 +51,11 @@ versions and checksums. Data manifests record coverage, source revisions,
 attributions, and rights. GitHub Releases is the primary distribution channel.
 GHCR is optional for container artifacts.
 
-## v0.2 prerequisites
+## v0.2 foundation
 
-Start from the reviewed v0.1.1 revision. Place Python implementation under
-`src/` from v0.2, or establish that layout in v0.1.1 if normalization code
-is needed then. The operator reported cached
-`postgres:19.0-trixie` and Liquibase 5.0.4. Verify current stable upstream tags,
-platform support, and image digests before using them. Pin base images by
-digest and use BuildKit or Bake for reproducible builds when there is a
-service image to build. Keep dependencies locked and run service processes
-as non-root. Use wheels from `uv build` or a wheelhouse when the packaging
-or deployment model justifies them.
-
-Start with one canonical PostgreSQL 19 Docker instance backed by persistent
-storage and backed up to a private NAS. CI uses a distinct disposable
-database with no access to the canonical instance or its volumes. Neon is
-an optional later deployment choice.
+The [PostgreSQL operations guide](postgresql.md) records the verified pins,
+isolation, migration and restore commands. The [v0.2.0 technical
+manifest](../releases/v0.2.0.json) references the published catalogue.
+The Director activates the single canonical WSL Docker instance after review.
+NAS copies are deferred pending recovery. CI uses its own disposable
+Compose project and volume. Neon remains an optional later deployment choice.

@@ -1,0 +1,12 @@
+name: sacra73-db-test
+services:
+  db:
+    extends:
+      file: db/services.yml
+      service: db
+  migrate:
+    extends:
+      file: db/services.yml
+      service: migrate
+volumes:
+  pgdata:

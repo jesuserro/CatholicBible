@@ -37,4 +37,5 @@ jobs:
           curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o .tools/actionlint.tar.gz
           echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  .tools/actionlint.tar.gz' | sha256sum -c -
           tar -xzf .tools/actionlint.tar.gz -C .tools/bin actionlint
-      - run: make check
+      - name: Run unit, isolated PostgreSQL, and policy checks
+        run: make check
