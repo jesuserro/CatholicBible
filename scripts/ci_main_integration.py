@@ -6,7 +6,6 @@ import json
 import os
 import re
 import subprocess
-import urllib.request
 from datetime import UTC, datetime
 from http.client import HTTPException
 from pathlib import Path
@@ -28,17 +27,12 @@ def require(condition: object, reason: str) -> None:
 
 
 def api(endpoint: str) -> Any:
-    if endpoint.startswith("check-runs/"):
-        # Public check metadata needs no token or extra repository permission.
-        url = f"https://api.github.com/repos/{REPO}/{endpoint}"
-        request = urllib.request.Request(
-            url, headers={"X-GitHub-Api-Version": "2022-11-28"}
-        )
-        with urllib.request.urlopen(request, timeout=15) as response:
-            require(response.geturl() == url, "check run endpoint redirected")
-            return json.load(response)
-    return json.loads(
-        subprocess.check_output(
+    # All endpoints are fixed repository-relative routes constructed by verify().
+    # Use the same scoped GitHub Actions token for Checks and other metadata;
+    # unauthenticated requests share public runner IP rate limits.
+    route = endpoint.split("?", 1)[0]
+    try:
+        result = subprocess.run(
             [
                 "gh",
                 "api",
@@ -51,10 +45,21 @@ def api(endpoint: str) -> Any:
                 f"repos/{REPO}/{endpoint}",
             ],
             text=True,
+            capture_output=True,
             timeout=15,
-            stderr=subprocess.DEVNULL,
+            check=False,
         )
-    )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise Unproven(f"GitHub API {route}: {type(exc).__name__}") from exc
+    if result.returncode:
+        # Never log the body, stderr or environment. Expose only the HTTP code.
+        status = re.search(r"\bHTTP ([45][0-9]{2})\b", result.stderr)
+        detail = f"HTTP {status.group(1)}" if status else "request failed"
+        raise Unproven(f"GitHub API {route}: {detail}")
+    try:
+        return json.loads(result.stdout)
+    except ValueError as exc:
+        raise Unproven(f"GitHub API {route}: invalid JSON") from exc
 
 
 def git(*args: str) -> str:
@@ -267,8 +272,11 @@ def main() -> None:
         IndexError,
         HTTPException,
         subprocess.SubprocessError,
-    ):
-        report("Full main validation required: GitHub or checkout evidence unavailable")
+    ) as exc:
+        report(
+            "Full main validation required: GitHub or checkout evidence unavailable "
+            f"({type(exc).__name__})"
+        )
         return
 
     report(message)
