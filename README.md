@@ -23,10 +23,12 @@ Run `uv sync --locked` and use `make audit` for JSON audit findings or
 The [v0.2.0 release](releases/v0.2.0.md) adds PostgreSQL migrations,
 an isolated database test and an approved catalogue loader. The
 [operations guide](docs/postgresql.md) covers Director activation and
-private backups. The [v0.2.1 candidate](releases/v0.2.1.md) updates CI policy.
-The [v0.3.0 candidate](releases/v0.3.0.md) adds private WEBC ingestion and
-review projections for the 73-book Catholic edition.
-Text ingestion and study interfaces are future work.
+private backups. The [v0.2.1 release](releases/v0.2.1.md) adopts GitHub-first CI.
+The [v0.3.0 release notes](releases/v0.3.0.md) describe WEBC dataset 0.2.0:
+73 books, 1,328 chapters, 35,408 numbered units and 139 unnumbered native units.
+See the [download and query guide](docs/webc-downloads.md) for the approved
+formats, rights, integrity checks and restoration instructions. The study
+interface and additional editions are future work.
 
 - English paths: [general index](en/index.md), [book list](en/books.md),
   [Genesis](en/Gn/index.md), [John](en/Jn/Jn-index.md)
