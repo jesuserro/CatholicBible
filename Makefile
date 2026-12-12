@@ -6,7 +6,7 @@ TAPLO := $(or $(wildcard .tools/bin/taplo),taplo)
 ACTIONLINT := $(or $(wildcard .tools/bin/actionlint),actionlint)
 AUTHORED_TOML := pyproject.toml .project.toml docs/sources.toml docs/catalogue-sources.toml
 
-.PHONY: check audit catalogue
+.PHONY: check unit db-check audit catalogue
 check:
 	@version="$$( $(TAPLO) --version )" && test "$$version" = "taplo 0.10.0"
 	$(TAPLO) check $(AUTHORED_TOML)
@@ -18,13 +18,20 @@ check:
 	$(UV) run --no-sync ruff check src tests
 	$(UV) run --no-sync ty check src tests
 	$(UV) run --no-sync pyright
-	$(UV) run --no-sync pytest
+	$(MAKE) unit
+	$(MAKE) db-check
 	git diff --check
 	git diff --cached --check
 	@version="$$( $(GITLEAKS) version )" && test "$$version" = "8.30.1"
 	$(GITLEAKS) git --redact=100 --ignore-gitleaks-allow --no-banner .
 	@version="$$( $(OSV_SCANNER) --version )" && printf '%s\n' "$$version" | grep -Fxq 'osv-scanner version: 2.7.1'
 	$(OSV_SCANNER) scan source --lockfile=uv.lock --all-vulns
+
+unit:
+	$(UV) run --no-sync pytest -m "not database"
+
+db-check:
+	$(UV) run --no-sync pytest -m database
 
 audit:
 	@PYTHONPATH=src $(UV) run --no-sync python -m sacra73.audit

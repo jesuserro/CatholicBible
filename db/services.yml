@@ -1,0 +1,34 @@
+services:
+  db:
+    image: postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    environment:
+      POSTGRES_DB: sacra73
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_PASSWORD: ${S73_ADMIN_PASSWORD:?Set S73_ADMIN_PASSWORD}
+      S73_OWNER_PASSWORD: ${S73_OWNER_PASSWORD:?Set S73_OWNER_PASSWORD}
+      S73_INGEST_PASSWORD: ${S73_INGEST_PASSWORD:?Set S73_INGEST_PASSWORD}
+      S73_READER_PASSWORD: ${S73_READER_PASSWORD:?Set S73_READER_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./bootstrap.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    ports:
+      - "127.0.0.1::5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d sacra73"]
+      interval: 1s
+      timeout: 3s
+      retries: 45
+  migrate:
+    profiles: [migration]
+    build:
+      context: .
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:postgresql://db:5432/sacra73
+      LIQUIBASE_COMMAND_USERNAME: s73_owner
+      LIQUIBASE_COMMAND_PASSWORD: ${S73_OWNER_PASSWORD:?Set S73_OWNER_PASSWORD}
+    volumes:
+      - ./schema.sql:/liquibase/changelog/schema.sql:ro
+    command: ["--search-path=/liquibase/changelog", "--changelog-file=schema.sql", "update"]
+    depends_on:
+      db:
+        condition: service_healthy

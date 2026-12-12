@@ -15,14 +15,15 @@ version, and rights information. See the [roadmap](docs/roadmap.md).
 
 ## Current status
 
-The v0.1.1 candidate adds a reproducible audit of the historical Markdown
-and a 73-book [English and Spanish catalogue](docs/catalogue.md). Run
-`uv sync --locked`, then use `make audit` for JSON audit findings or
-`make catalogue` to build CSV and JSON delivery files locally in
-`dist/catalogue/`. The Director approved the Sacra73-authored book metadata
-under CC0-1.0 for public CSV and JSON distribution on 2026-12-09. This
-candidate is staged locally for release review. Database, text ingestion,
-and study interfaces are future work.
+[v0.1.1](https://github.com/jesuserro/sacra73/releases/tag/v0.1.1) published the
+English and Spanish [book catalogue](docs/catalogue.md) under CC0-1.0.
+Run `uv sync --locked` and use `make audit` for JSON audit findings or
+`make catalogue` to build the catalogue locally under `dist/catalogue/`.
+
+The [v0.2.0 candidate](releases/v0.2.0.md) adds PostgreSQL migrations,
+an isolated database test and an approved catalogue loader. The
+[operations guide](docs/postgresql.md) covers Director activation and
+private backups. Text ingestion and study interfaces are future work.
 
 - English paths: [general index](en/index.md), [book list](en/books.md),
   [Genesis](en/Gn/index.md), [John](en/Jn/Jn-index.md)

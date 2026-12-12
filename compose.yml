@@ -1,0 +1,13 @@
+name: sacra73-canonical
+services:
+  db:
+    extends:
+      file: db/services.yml
+      service: db
+  migrate:
+    extends:
+      file: db/services.yml
+      service: migrate
+volumes:
+  pgdata:
+    name: sacra73-canonical-pg19
