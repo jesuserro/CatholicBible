@@ -10,6 +10,7 @@ import tomllib
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
+from datetime import date
 from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
@@ -20,6 +21,7 @@ import pytest
 
 from sacra73 import (
     catalogue,
+    native_outlines,
     webc,
     webc_candidate,
     webc_load,
@@ -215,6 +217,7 @@ def test_postgresql_foundation(
         ).fetchall() == [
             ("001-foundation",),
             ("002-native-scripture",),
+            ("003-native-outlines",),
         ]
         for role in ("s73_owner", "s73_ingest", "s73_reader"):
             assert owner.execute(
@@ -394,6 +397,7 @@ def test_postgresql_foundation(
         ).fetchall() == [
             ("001-foundation",),
             ("002-native-scripture",),
+            ("003-native-outlines",),
         ]
 
 
@@ -448,6 +452,8 @@ def test_webc_ingest_transaction(
         with pytest.raises(psycopg.errors.InsufficientPrivilege), ingest.transaction():
             ingest.execute("UPDATE scripture.native_unit SET wording = 'changed'")
     with database.connect("owner") as owner:
+        check_outline_constraints(owner, book)
+    with database.connect("owner") as owner:
         owner.execute(
             "UPDATE scripture.native_structural_unit SET wording = 'conflict fixture'"
         )
@@ -485,7 +491,23 @@ def test_webc_full_source(database: Database) -> None:
         "wording_differences": 0,
     }
     validated = perf_counter() - started
-    database.run("run", "--rm", "--build", "migrate")
+    database.run(
+        "run",
+        "--rm",
+        "--build",
+        "migrate",
+        "--search-path=/liquibase/changelog",
+        "--changelog-file=schema.sql",
+        "update-count",
+        "--count=2",
+    )
+    with database.connect("owner") as owner:
+        assert owner.execute(
+            "SELECT id FROM databasechangelog ORDER BY orderexecuted"
+        ).fetchall() == [
+            ("001-foundation",),
+            ("002-native-scripture",),
+        ]
     with database.connect("owner") as owner:
         webc_load.authorize(owner)
     with database.connect("ingest") as ingest:
@@ -502,6 +524,10 @@ def test_webc_full_source(database: Database) -> None:
         first.structural_sha256
         == first.database_structural_sha256
         == second.database_structural_sha256
+    )
+    database.run("run", "--rm", "migrate")
+    check_native_outline(
+        database, raw, usfx, books, candidate.with_name(candidate.name + "-outline")
     )
     database.run(
         "exec",
@@ -687,3 +713,317 @@ def test_webc_full_source(database: Database) -> None:
     evidence_path.write_bytes(catalogue.json_bytes(evidence))
     print(f"WEBC evidence: {evidence_path}; upload staging: {staged}")
     print(f"WEBC candidate manifest SHA-256: {candidate_digest}")
+
+
+def check_native_outline(
+    database: Database, raw: Path, usfx: Path, books: list[webc.Book], out: Path
+) -> None:
+    recovered, snapshot = native_outlines.recover(raw, usfx)
+    assert recovered == books
+    assert tuple(map(len, snapshot.rows())) == (257, 151, 149, 2853, 149)
+    assert (
+        snapshot.digest()
+        == "df2783814ea191ed03c4120c9a223d3faabe099508ffc4c96f34b9b2dd131eb2"
+    )
+    assert [len(books), sum(len(book.chapters) for book in books)] == [73, 1328]
+    reviewer, reviewed_on = "Disposable test reviewer", date(2026, 12, 12)
+    with database.connect("owner") as owner:
+        assert native_outlines.load(
+            owner,
+            books,
+            snapshot,
+            reviewer=reviewer,
+            reviewed_on=reviewed_on,
+            dry_run=True,
+        )
+        assert owner.execute("SELECT count(*) FROM outline.revision").fetchone() == (0,)
+        assert native_outlines.load(
+            owner,
+            books,
+            snapshot,
+            reviewer=reviewer,
+            reviewed_on=reviewed_on,
+            dry_run=False,
+        )
+        assert not native_outlines.load(
+            owner,
+            books,
+            snapshot,
+            reviewer=reviewer,
+            reviewed_on=reviewed_on,
+            dry_run=False,
+        )
+    for role in ("reader", "ingest"):
+        with (
+            database.connect(role) as conn,
+            pytest.raises(psycopg.errors.InsufficientPrivilege),
+        ):
+            conn.execute("SELECT * FROM outline.marker")
+    database.run(
+        "exec",
+        "-T",
+        "db",
+        "createdb",
+        "-U",
+        "postgres",
+        "-O",
+        "s73_owner",
+        "outline_restore",
+    )
+    dump = database.run(
+        "exec", "-T", "db", "pg_dump", "-U", "s73_owner", "-Fc", "sacra73"
+    )
+    database.run(
+        "exec",
+        "-T",
+        "db",
+        "pg_restore",
+        "-U",
+        "s73_owner",
+        "--exit-on-error",
+        "--single-transaction",
+        "-d",
+        "outline_restore",
+        data=dump,
+    )
+    with database.connect("owner", dbname="outline_restore") as restored:
+        assert not native_outlines.load(
+            restored,
+            books,
+            snapshot,
+            reviewer=reviewer,
+            reviewed_on=reviewed_on,
+            dry_run=True,
+        )
+    check_outline_export(out, snapshot)
+
+
+def check_outline_export(out: Path, snapshot: native_outlines.Snapshot) -> None:
+    native_outlines.export_candidate(out, snapshot)
+    duplicate = out.with_name(out.name + "-repeat")
+    native_outlines.export_candidate(duplicate, snapshot)
+    files = {f.name: f.read_bytes() for f in out.iterdir()}
+    assert files == {f.name: f.read_bytes() for f in duplicate.iterdir()}
+    assert set(files) == {
+        "outline.json",
+        "outline-manifest.json",
+        "NOTICE.txt",
+        "SHA256SUMS",
+    }
+    for line in files["SHA256SUMS"].decode().splitlines():
+        checksum, name = line.split("  ")
+        assert webc.digest(files[name]) == checksum
+    manifest = json.loads(files["outline-manifest.json"])
+    technical = json.loads((ROOT / "releases/v0.4.0.json").read_bytes())
+    assert technical["datasets"][-1]["manifest_sha256"] == webc.digest(
+        files["outline-manifest.json"]
+    )
+    assert manifest["wording_dataset"] == technical["datasets"][1]
+    assert manifest["approval"]["snapshot_sha256"] == snapshot.digest()
+    for name in ("outline.json", "NOTICE.txt"):
+        assert manifest["artifacts"][name] == {
+            "bytes": len(files[name]),
+            "sha256": webc.digest(files[name]),
+        }
+
+    with (ROOT / "docs/sources.toml").open("rb") as stream:
+        registry = tomllib.load(stream)
+    for approval_field in (
+        "archive_sha256",
+        "usfx_sha256",
+        "snapshot_sha256",
+        "factual_scope",
+        "format",
+    ):
+        with pytest.raises(PermissionError):
+            native_outlines.require_outline_approval(
+                {
+                    **registry,
+                    "native_outline_approval": [
+                        {**native_outlines.APPROVAL, approval_field: "unexpected"},
+                    ],
+                },
+                snapshot,
+            )
+    with pytest.raises(PermissionError):
+        native_outlines.export_candidate(
+            out.with_name("denied-" + out.name), replace(snapshot, links=[])
+        )
+    assert not out.with_name("denied-" + out.name).exists()
+    check_outline_projection(files["outline.json"], snapshot)
+
+
+def check_outline_projection(data: bytes, snapshot: native_outlines.Snapshot) -> None:
+    assert all(
+        value not in data
+        for value in (b".webc", b".usfm", b"wording", b"Navarra", b"FRT")
+    )
+    doc = json.loads(data)
+    assert set(doc) == {
+        "schema_version",
+        "outline_id",
+        "edition_id",
+        "source",
+        "source_revision",
+        "markers",
+        "sections",
+        "links",
+        "passages",
+    }
+    assert doc["markers"] == [
+        dict(book=book, code=code, start_byte=start, end_byte=end)
+        for _, _, _, book, start, end, code, _ in snapshot.markers
+    ]
+    linked = {link["section_id"] for link in doc["links"]}
+    assert len(doc["sections"]) == len(snapshot.sections)
+    for section, (section_id, position, parent, _) in zip(
+        doc["sections"], snapshot.sections, strict=True
+    ):
+        marker = doc["markers"][section["marker_position"] - 1]
+        code = marker["code"]
+        assert section_id == f"{marker['book']}:{code}:{marker['start_byte']}"
+        assert section == {
+            "id": section_id,
+            "position": position,
+            "parent_position": parent,
+            "marker_position": section["marker_position"],
+            "kind": {
+                "is1": "introduction",
+                "d": "structural-anchor",
+                "p": "structural-anchor",
+            }.get(code, "section-heading"),
+        }
+        assert (section_id in linked) == (code != "is1")
+    assert doc["links"] == [
+        dict(
+            section_id=section,
+            position=position,
+            passage_id=passage,
+            start_basis=start,
+            end_basis=end,
+            boundary_origin=(
+                "sacra73-inference" if start == "inferred" else "source-anchor"
+            ),
+        )
+        for section, position, passage, start, end in snapshot.links
+    ]
+    assert [p["id"] for p in doc["passages"]] == [row[0] for row in snapshot.passages]
+    spans: list[tuple[object, ...]] = []
+    for passage in doc["passages"]:
+        assert set(passage) == {"id", "spans"}
+        for span in passage["spans"]:
+            assert set(span) == {"position", "kind", "locator"}
+            assert span["kind"] in {"numbered", "structural"}
+            numbered = span["kind"] == "numbered"
+            spans.append(
+                (
+                    passage["id"],
+                    span["position"],
+                    *webc_load.KEY,
+                    span["locator"] if numbered else None,
+                    None if numbered else span["locator"],
+                )
+            )
+    assert spans == snapshot.spans
+
+
+def check_outline_constraints(
+    owner: psycopg.Connection[tuple[object, ...]], book: webc.Book
+) -> None:
+    snapshot = native_outlines.Snapshot([], [], [], [], [])
+    marker = book.structural[0]
+    native_outlines.recover_book(
+        book,
+        [native_outlines.Marker(marker.marker, marker.offset, marker.end)],
+        snapshot,
+    )
+    assert native_outlines.load(
+        owner,
+        [book],
+        snapshot,
+        reviewer="Synthetic fixture",
+        reviewed_on=date(2026, 12, 12),
+        dry_run=False,
+    )
+    with (
+        pytest.raises(psycopg.errors.RaiseException, match="immutable"),
+        owner.transaction(),
+    ):
+        owner.execute(
+            "INSERT INTO outline.section VALUES (%s, 1, 'another', 2, NULL, "
+            "jsonb_build_object('a', 1))",
+            (native_outlines.OUTLINE,),
+        )
+    with pytest.raises(psycopg.errors.CheckViolation), owner.transaction():
+        owner.execute(
+            "INSERT INTO outline.section VALUES (%s, 2, 'cycle', 1, 1, "
+            "jsonb_build_object('a', 1))",
+            (native_outlines.OUTLINE,),
+        )
+    with pytest.raises(psycopg.errors.ForeignKeyViolation), owner.transaction():
+        owner.execute(
+            "INSERT INTO outline.section VALUES (%s, 2, 'orphan', 2, 1, "
+            "jsonb_build_object('a', 1))",
+            (native_outlines.OUTLINE,),
+        )
+    with (
+        pytest.raises(psycopg.errors.RaiseException, match="immutable"),
+        owner.transaction(),
+    ):
+        owner.execute(
+            "INSERT INTO scripture.native_passage_span "
+            "SELECT passage_id, 2, edition_id, source_id, source_version, "
+            "numbered_locator, structural_locator FROM scripture.native_passage_span"
+        )
+    with pytest.raises(psycopg.errors.CheckViolation), owner.transaction():
+        owner.execute(
+            "INSERT INTO scripture.native_passage VALUES ('bad-bound',%s,%s,%s)",
+            webc_load.KEY,
+        )
+        owner.execute(
+            "INSERT INTO scripture.native_passage_span "
+            "VALUES ('bad-bound',0,%s,%s,%s,%s,NULL)",
+            (*webc_load.KEY, book.units[0].locator),
+        )
+    with pytest.raises(psycopg.errors.ForeignKeyViolation), owner.transaction():
+        owner.execute(
+            "INSERT INTO outline.revision VALUES (%s, 3, 2, repeat('a',64),"
+            " 'test', 'test', CURRENT_DATE, 'private')",
+            (native_outlines.OUTLINE,),
+        )
+    with (
+        pytest.raises(psycopg.errors.RaiseException, match="repeats"),
+        owner.transaction(),
+    ):
+        owner.execute(
+            "INSERT INTO outline.revision "
+            "SELECT outline_id, 2, 1, content_sha256, 'same', reviewer, "
+            "reviewed_on, rights "
+            "FROM outline.revision"
+        )
+    with owner.transaction():
+        owner.execute(
+            "INSERT INTO outline.section "
+            "SELECT outline_id, 2, section_id, position, parent_position, evidence "
+            "FROM outline.section"
+        )
+        owner.execute(
+            "INSERT INTO outline.title "
+            "SELECT outline_id, revision, section_id, 'es', 'Título' "
+            "FROM outline.section WHERE revision = 2"
+        )
+        owner.execute(
+            "INSERT INTO outline.revision "
+            "SELECT outline_id, 2, 1, repeat('b', 64), 'add title', reviewer, "
+            "reviewed_on, rights FROM outline.revision WHERE revision = 1"
+        )
+    with pytest.raises(psycopg.errors.ForeignKeyViolation), owner.transaction():
+        owner.execute(
+            "INSERT INTO scripture.native_passage VALUES ('bad',%s,%s,%s)",
+            webc_load.KEY,
+        )
+        owner.execute(
+            "INSERT INTO scripture.native_passage_span"
+            " VALUES ('bad',1,%s,%s,%s,'missing',NULL)",
+            webc_load.KEY,
+        )

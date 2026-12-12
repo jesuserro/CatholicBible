@@ -125,3 +125,24 @@ formats = [
 packaging = ["gzip", "zip"]
 publisher_terms = "https://ebible.org/eng-web-c/copyright.htm"
 bundled_terms = "copr.htm"
+
+[[native_outline_approval]]
+source = "eng-web-c"
+revision = "2026-12-07"
+archive_sha256 = "69d34bc4ecbc086aa966abc71ee1513ffe95dbfd5a3a410eddd7896b1b7c019b"
+usfx_sha256 = "595c5fe0d9aa27ce59b424828f96d7fcb25a752cdbd76228b6b9936af9308a00"
+snapshot_sha256 = "df2783814ea191ed03c4120c9a223d3faabe099508ffc4c96f34b9b2dd131eb2"
+outline = "eng-web-c-native"
+dataset_version = "0.1.0"
+reviewer = "Sacra73 Director"
+decided_on = 2026-12-12
+format = "JSON"
+factual_terms = "CC0-1.0"
+factual_scope = [
+  "marker codes and positions",
+  "section identities and hierarchy",
+  "native passage locators and their relationships",
+]
+inference_terms = "CC-BY-4.0"
+inference_scope = "Sacra73 inferred ranges labeled sacra73-inference"
+publisher_terms = "https://ebible.org/eng-web-c/copyright.htm"
