@@ -9,6 +9,7 @@ its artifacts are separate gates.
 | v0.1 | Project foundations and governance. Preserve legacy bytes, document rights and architecture, and validate the exact commit. |
 | v0.1.1 | Published. Legacy Markdown Recovery & Data Quality established a reproducible audit and released the approved project-authored bilingual catalogue. |
 | v0.2 | PostgreSQL foundations. Verify PostgreSQL 19 and Liquibase, establish reproducible migrations, and test with Python, Psycopg, and pytest. |
+| v0.2.1 | GitHub-first validation and lightweight main sentinel. Verify full rollout CI and measure eligible reuse on the next substantive PR. |
 | v0.3 | Text. Ingest a cleared edition with reproducible checks and verified passage mappings. Publish early complete text distributions once canon coverage and redistribution rights are verified. |
 | v0.4 | Index. Establish reviewed editorial structure and passage links with traceable provenance. |
 | v0.5 | References. Ingest cleared references and validate source and target locators. |

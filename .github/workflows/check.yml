@@ -2,11 +2,14 @@ name: Check
 
 on:
   pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
 
 permissions:
   contents: read
+  actions: read
+  pull-requests: read
 
 jobs:
   check:
@@ -15,8 +18,31 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: PR ${{ github.event.pull_request.number || 0 }} checkout ${{ github.sha }}
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Verify completed PR integration
+        id: integration
+        if: github.event_name == 'push' && github.repository == 'jesuserro/sacra73' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_MAIN: ${{ github.event.before }}
+          FORCED_PUSH: ${{ github.event.forced }}
+        shell: bash
+        run: |
+          verifier="$RUNNER_TEMP/sacra73-ci-main.py"
+          if [[ "$FORCED_PUSH" != false || ! "$PREVIOUS_MAIN" =~ ^[a-f0-9]{40}$ ]] ||
+             [[ "$(git rev-parse 'HEAD^1' 2>/dev/null)" != "$PREVIOUS_MAIN" ]]; then
+            echo "Full main validation required: unsupported push or previous main tip." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif ! git show "$PREVIOUS_MAIN:scripts/ci_main_integration.py" > "$verifier" 2>/dev/null; then
+            echo "Full main validation required: verifier absent from previous main tip." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            python3 -I "$verifier"
+          fi
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.13"
@@ -37,5 +63,9 @@ jobs:
           curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o .tools/actionlint.tar.gz
           echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  .tools/actionlint.tar.gz' | sha256sum -c -
           tar -xzf .tools/actionlint.tar.gz -C .tools/bin actionlint
-      - name: Run unit, isolated PostgreSQL, and policy checks
+      - name: Run full make check
+        if: steps.integration.outputs.reuse_db != 'true'
         run: make check
+      - name: Run current-tree checks with verified PostgreSQL evidence
+        if: steps.integration.outputs.reuse_db == 'true'
+        run: make check-main
