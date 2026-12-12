@@ -1,9 +1,10 @@
 # 0006. First PostgreSQL schema and catalogue load
 
-Accepted for the v0.2.0 candidate. Liquibase change `001-foundation`
-establishes database schema revision 1. The software version is 0.2.0,
-the published catalogue data revision is 0.1.0, and the CSV/JSON manifest
-has its own schema version.
+Accepted and published in v0.2.0. Liquibase change `001-foundation`
+establishes database schema revision 1. The foundation software release
+is 0.2.0; the published catalogue data revision remains 0.1.0 (distributed
+with v0.1.1). The CSV/JSON manifest has its own schema version. Later
+software-only patches do not change these data or database schema versions.
 
 - The `sacra73` namespace identifies books. Canon membership owns order
   and testament. Canon-specific names are keyed by book and language
