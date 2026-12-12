@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.0 candidate
+
+- Added native passage spans, private WEBC outline recovery and immutable
+  accepted outline revisions. See the [candidate notes](releases/v0.4.0.md).
+
 ## v0.3.0 candidate
 
 - Added pinned WEBC ingestion for the complete Catholic book set and the

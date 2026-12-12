@@ -271,3 +271,204 @@ CREATE TABLE scripture.native_structural_unit (
 );
 
 GRANT SELECT, INSERT ON scripture.native_structural_unit TO s73_ingest;
+
+--changeset sacra73:003-native-outlines splitStatements:false
+CREATE SCHEMA outline;
+
+CREATE TABLE scripture.native_passage (
+    passage_id text PRIMARY KEY CHECK (passage_id <> ''),
+    edition_id text NOT NULL,
+    source_id text NOT NULL,
+    source_version text NOT NULL,
+    UNIQUE (passage_id, edition_id, source_id, source_version),
+    FOREIGN KEY (edition_id, source_id, source_version)
+        REFERENCES source.ingestion_authorization
+);
+
+CREATE TABLE scripture.native_passage_span (
+    passage_id text NOT NULL,
+    position integer NOT NULL CHECK (position > 0),
+    edition_id text NOT NULL,
+    source_id text NOT NULL,
+    source_version text NOT NULL,
+    numbered_locator text,
+    structural_locator text,
+    PRIMARY KEY (passage_id, position),
+    FOREIGN KEY (passage_id, edition_id, source_id, source_version)
+        REFERENCES scripture.native_passage (passage_id, edition_id, source_id, source_version),
+    FOREIGN KEY (edition_id, source_id, source_version, numbered_locator)
+        REFERENCES scripture.native_unit,
+    FOREIGN KEY (edition_id, source_id, source_version, structural_locator)
+        REFERENCES scripture.native_structural_unit,
+    CHECK (num_nonnulls(numbered_locator, structural_locator) = 1)
+);
+
+CREATE TABLE outline.identity (
+    outline_id text PRIMARY KEY CHECK (outline_id <> ''),
+    kind text NOT NULL CHECK (kind IN ('native', 'editorial'))
+);
+
+CREATE TABLE outline.revision (
+    outline_id text NOT NULL REFERENCES outline.identity,
+    revision integer NOT NULL CHECK (revision > 0),
+    predecessor integer,
+    content_sha256 text NOT NULL CHECK (content_sha256 ~ '^[0-9a-f]{64}$'),
+    reason text NOT NULL CHECK (reason <> ''),
+    reviewer text NOT NULL CHECK (reviewer <> ''),
+    reviewed_on date NOT NULL,
+    rights text NOT NULL CHECK (rights <> ''),
+    PRIMARY KEY (outline_id, revision),
+    FOREIGN KEY (outline_id, predecessor) REFERENCES outline.revision,
+    CHECK ((revision = 1 AND predecessor IS NULL)
+        OR (revision > 1 AND predecessor IS NOT NULL AND predecessor = revision - 1))
+);
+
+CREATE TABLE outline.section (
+    outline_id text NOT NULL,
+    revision integer NOT NULL,
+    section_id text NOT NULL CHECK (section_id <> ''),
+    position integer NOT NULL CHECK (position > 0),
+    parent_position integer CHECK (parent_position > 0 AND parent_position < position),
+    evidence jsonb NOT NULL CHECK (jsonb_typeof(evidence) = 'object' AND evidence <> '{}'),
+    PRIMARY KEY (outline_id, revision, section_id),
+    UNIQUE (outline_id, revision, position),
+    FOREIGN KEY (outline_id, revision) REFERENCES outline.revision DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (outline_id, revision, parent_position)
+        REFERENCES outline.section (outline_id, revision, position)
+);
+
+CREATE TABLE outline.title (
+    outline_id text NOT NULL,
+    revision integer NOT NULL,
+    section_id text NOT NULL,
+    language text NOT NULL CHECK (language <> ''),
+    wording text NOT NULL CHECK (wording <> ''),
+    PRIMARY KEY (outline_id, revision, section_id, language),
+    FOREIGN KEY (outline_id, revision, section_id) REFERENCES outline.section
+);
+
+CREATE TABLE outline.section_passage (
+    outline_id text NOT NULL,
+    revision integer NOT NULL,
+    section_id text NOT NULL,
+    position integer NOT NULL CHECK (position > 0),
+    passage_id text NOT NULL REFERENCES scripture.native_passage,
+    start_basis text NOT NULL CHECK (start_basis IN ('explicit', 'inferred')),
+    end_basis text NOT NULL CHECK (end_basis IN ('explicit', 'inferred')),
+    PRIMARY KEY (outline_id, revision, section_id, position),
+    FOREIGN KEY (outline_id, revision, section_id) REFERENCES outline.section
+);
+
+-- The exact archive member is resolved through native_book.
+CREATE TABLE outline.marker (
+    edition_id text NOT NULL,
+    source_id text NOT NULL,
+    source_version text NOT NULL,
+    native_book text NOT NULL,
+    start_byte integer NOT NULL CHECK (start_byte >= 0),
+    end_byte integer NOT NULL CHECK (end_byte > start_byte),
+    marker text NOT NULL CHECK (marker IN ('s1', 'ms1', 'is1', 'sp', 'toc1', 'd', 'p')),
+    rights text NOT NULL CHECK (rights IN ('private-metadata', 'approved-native-text')),
+    PRIMARY KEY (edition_id, source_id, source_version, native_book, start_byte),
+    FOREIGN KEY (edition_id, source_id, source_version, native_book)
+        REFERENCES scripture.native_book
+);
+
+CREATE FUNCTION outline.guard_accepted() RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog AS $$
+BEGIN
+    IF TG_OP <> 'INSERT' THEN
+        RAISE EXCEPTION 'outline and passage records are append-only';
+    END IF;
+    -- Serialize revisions and their children per outline, including competing
+    -- repeatable-read writers. The no-op write also serves as a snapshot fence.
+    UPDATE outline.identity SET kind = kind WHERE outline_id = NEW.outline_id;
+    IF NOT FOUND THEN
+        RAISE foreign_key_violation USING MESSAGE = 'missing outline identity';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM outline.revision r
+        WHERE (r.outline_id, r.revision) = (NEW.outline_id, NEW.revision)
+    ) THEN
+        RAISE EXCEPTION 'accepted outline revision is immutable';
+    END IF;
+    IF TG_TABLE_NAME = 'revision' THEN
+        IF EXISTS (
+            SELECT 1 FROM outline.revision r
+            WHERE (r.outline_id, r.revision, r.content_sha256) =
+                (NEW.outline_id, NEW.predecessor, NEW.content_sha256)
+        ) THEN
+            RAISE EXCEPTION 'outline revision repeats its predecessor';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION outline.reject_mutation() RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog AS $$
+BEGIN
+    RAISE EXCEPTION 'outline and passage records are append-only';
+END;
+$$;
+
+CREATE FUNCTION outline.guard_span() RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog AS $$
+BEGIN
+    -- Lock and version the passage row to serialize with section attachment.
+    UPDATE scripture.native_passage SET passage_id = passage_id
+        WHERE passage_id = NEW.passage_id;
+    IF NOT FOUND THEN
+        RAISE foreign_key_violation USING MESSAGE = 'missing native passage';
+    END IF;
+    IF EXISTS (SELECT 1 FROM outline.section_passage WHERE passage_id = NEW.passage_id) THEN
+        RAISE EXCEPTION 'linked native passage is immutable';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION outline.guard_link() RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog AS $$
+BEGIN
+    UPDATE scripture.native_passage SET passage_id = passage_id
+        WHERE passage_id = NEW.passage_id;
+    IF NOT EXISTS (
+        SELECT 1 FROM scripture.native_passage_span WHERE passage_id = NEW.passage_id
+    ) THEN
+        RAISE EXCEPTION 'native passage must contain a span';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER revision_insert BEFORE INSERT ON outline.revision
+    FOR EACH ROW EXECUTE FUNCTION outline.guard_accepted();
+CREATE TRIGGER revision_immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON outline.revision
+    FOR EACH STATEMENT EXECUTE FUNCTION outline.reject_mutation();
+CREATE TRIGGER section_guard BEFORE INSERT OR UPDATE OR DELETE ON outline.section
+    FOR EACH ROW EXECUTE FUNCTION outline.guard_accepted();
+CREATE TRIGGER title_guard BEFORE INSERT OR UPDATE OR DELETE ON outline.title
+    FOR EACH ROW EXECUTE FUNCTION outline.guard_accepted();
+CREATE TRIGGER section_passage_guard BEFORE INSERT OR UPDATE OR DELETE ON outline.section_passage
+    FOR EACH ROW EXECUTE FUNCTION outline.guard_accepted();
+CREATE TRIGGER section_passage_nonempty BEFORE INSERT ON outline.section_passage
+    FOR EACH ROW EXECUTE FUNCTION outline.guard_link();
+CREATE TRIGGER native_span_unlinked BEFORE INSERT ON scripture.native_passage_span
+    FOR EACH ROW EXECUTE FUNCTION outline.guard_span();
+CREATE TRIGGER native_span_immutable BEFORE UPDATE OR DELETE OR TRUNCATE
+    ON scripture.native_passage_span FOR EACH STATEMENT EXECUTE FUNCTION outline.reject_mutation();
+CREATE TRIGGER native_passage_update BEFORE UPDATE ON scripture.native_passage
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION outline.reject_mutation();
+CREATE TRIGGER outline_identity_update BEFORE UPDATE ON outline.identity
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION outline.reject_mutation();
+CREATE TRIGGER native_passage_delete BEFORE DELETE OR TRUNCATE ON scripture.native_passage
+    FOR EACH STATEMENT EXECUTE FUNCTION outline.reject_mutation();
+CREATE TRIGGER marker_immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON outline.marker
+    FOR EACH STATEMENT EXECUTE FUNCTION outline.reject_mutation();
+CREATE TRIGGER section_truncate BEFORE TRUNCATE ON outline.section
+    FOR EACH STATEMENT EXECUTE FUNCTION outline.reject_mutation();
+CREATE TRIGGER title_truncate BEFORE TRUNCATE ON outline.title
+    FOR EACH STATEMENT EXECUTE FUNCTION outline.reject_mutation();
+CREATE TRIGGER link_truncate BEFORE TRUNCATE ON outline.section_passage
+    FOR EACH STATEMENT EXECUTE FUNCTION outline.reject_mutation();

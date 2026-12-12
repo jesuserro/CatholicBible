@@ -138,7 +138,9 @@ class LoadResult:
     database_structural_sha256: str
 
 
-def load(conn: Connection, books: Sequence[Book]) -> LoadResult:
+def load(
+    conn: Connection, books: Sequence[Book], *, verify_only: bool = False
+) -> LoadResult:
     expected = records(books)
     expected[1].sort(key=lambda row: (str(row[3]), int(str(row[5]))))
     expected[2].sort(key=lambda row: (str(row[3]), int(str(row[11]))))
@@ -188,7 +190,7 @@ def load(conn: Connection, books: Sequence[Book]) -> LoadResult:
             ).fetchall()
 
         actual = tuple(read_table(table, order) for table, order in tables)
-        inserted = not any(actual)
+        inserted = not verify_only and not any(actual)
         copy_seconds = 0.0
         if inserted:
             started = perf_counter()

@@ -11,14 +11,20 @@ its artifacts are separate gates.
 | v0.2 | PostgreSQL foundations. Verify PostgreSQL 19 and Liquibase, establish reproducible migrations, and test with Python, Psycopg, and pytest. |
 | v0.2.1 | GitHub-first validation and lightweight main sentinel. Verify full rollout CI and measure eligible reuse on the next substantive PR. |
 | v0.3 | Text. Ingest a cleared edition with reproducible checks and verified passage mappings. Publish early complete text distributions once canon coverage and redistribution rights are verified. |
-| v0.4 | Index. Establish reviewed editorial structure and passage links with traceable provenance. |
-| v0.5 | References. Ingest cleared references and validate source and target locators. |
-| v0.6 | Releases. Automate reproducible cumulative data projections with rights checks, notices, and manifests. |
-| v0.7 | Entities. Introduce sourced people, places, and related entity links. |
+| v0.4.0 | Native Outlines & Versioning. Recover sparse edition-native structure with stable passage links, source evidence, rights and immutable reviewed revisions. |
+| v0.4.1 | S73 Reference Outline. Develop a translation-independent editorial outline in Spanish, then English. Pilot Genesis, John, Psalms and Daniel in that order. Require independent review before expansion. |
+| v0.4.2 | Alternative Outlines. Support reviewed literary, narrative and thematic structures with discontinuous or overlapping ranges. |
+| v0.4.3 | Versioned Structural Fingerprints. Deterministically measure tree structure, depth, boundaries, density, coverage, branching, relative lengths and distributions. Version methods and results independently and reuse identical results. Prototype visualizations with real data. |
+| v0.4.4 | Spanish Edition. Review Torres Amat as a candidate, including edition-specific rights and native coverage. |
+| v0.4.5 | Latin Edition. Review the Clementine Vulgate as a candidate, including edition-specific rights and native coverage. |
+| v0.4.6 | Multiedition Structural Consensus. Require verified mappings, distinguish missing data from measured zero, and account for source dependencies before counting independent evidence. |
+| v0.5 | Connections. Ingest cleared references and validate source and target locators. |
+| v0.6 | Open Data Packs & Observatory. Automate reproducible cleared releases with rights, notices, manifests and visible coverage. |
+| v0.7 | Entities and chronology. Introduce sourced people, places, timelines and related links. |
 | v0.8 | Themes and evidence. Record reviewed thematic assertions with passage-level evidence. |
 | v0.9 | Metrics. Publish reproducible definitions, coverage, and calculations. |
-| v0.10 | Similarity. Version and evaluate similarity methods and results. |
-| v0.11 | Study Astro. Build an Astro and TypeScript study interface against reviewed projections. |
+| v0.10 | Multidimensional Fingerprints. Version and evaluate similarity methods and results. |
+| v0.11 | Astro Study. Build an Astro and TypeScript study interface against reviewed projections. |
 | v0.12 | Visual Explorer. Expose traceable relationships in explorable views. |
 | v0.13 | Connected experience. Link study and exploration with shared passage identity. |
 | v1.0 | Stable release. Document compatibility and verify data integrity, usability, and reproducible delivery. |
