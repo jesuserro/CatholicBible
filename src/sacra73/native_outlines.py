@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Recover the pinned WEBC outline privately and stage cleared WEBC JSON."""
+"""Recover the pinned WEBC outline privately and stage a rights-scoped outline JSON."""
 
 import argparse
 import re
@@ -14,11 +14,39 @@ import psycopg
 from psycopg import Connection, sql
 from psycopg.types.json import Jsonb
 
-from sacra73 import webc, webc_candidate, webc_load, webc_promote, webc_verify
+from sacra73 import webc, webc_candidate, webc_load, webc_verify
 from sacra73.catalogue import json_bytes
 
 OUTLINE = "eng-web-c-native"
-CLEARED_JSON_SHA256 = "898442079c852c265466e064704a8678ab2fb96e609b97cd2a9d0c314d55356d"
+DATASET_VERSION = "0.1.0"
+WEBC_MANIFEST = (
+    "https://github.com/jesuserro/sacra73/releases/download/v0.3.0/manifest.json"
+)
+WEBC_MANIFEST_SHA256 = (
+    "03f2848fa9cbe7f1dc03d6457cafe97986752359e3be764caa8fd4b41f1e64f2"
+)
+SNAPSHOT_SHA256 = "df2783814ea191ed03c4120c9a223d3faabe099508ffc4c96f34b9b2dd131eb2"
+APPROVAL: dict[str, object] = {
+    "source": webc.SOURCE,
+    "revision": webc.REVISION,
+    "archive_sha256": webc.DIGEST,
+    "usfx_sha256": webc.USFX_DIGEST,
+    "snapshot_sha256": SNAPSHOT_SHA256,
+    "outline": OUTLINE,
+    "dataset_version": DATASET_VERSION,
+    "reviewer": "Sacra73 Director",
+    "decided_on": date(2026, 12, 12),
+    "format": "JSON",
+    "factual_terms": "CC0-1.0",
+    "factual_scope": [
+        "marker codes and positions",
+        "section identities and hierarchy",
+        "native passage locators and their relationships",
+    ],
+    "inference_terms": "CC-BY-4.0",
+    "inference_scope": "Sacra73 inferred ranges labeled sacra73-inference",
+    "publisher_terms": webc.RIGHTS_URL,
+}
 REASON = "Recover source headings from the pinned USFM archive"
 ROOT = Path(__file__).resolve().parents[2]
 MARKER = re.compile(rb"^\\(s1|ms1|is1|d|sp|toc1|io[0-9]*)[ \r\n]")
@@ -308,32 +336,139 @@ def verify_records(conn: Connection[Row], snapshot: Snapshot, revision: Row) -> 
     )
 
 
-def export_candidate(out: Path, books: list[webc.Book]) -> None:
-    """Stage only the existing approved WEBC JSON projection."""
-    with (ROOT / "docs/sources.toml").open("rb") as stream:
-        approval = webc_promote.require_approval(tomllib.load(stream))
-    data = json_bytes(
+def require_outline_approval(registry: dict[str, object], snapshot: Snapshot) -> None:
+    if (
+        registry.get("schema_version") != 1
+        or registry.get("public_export")
+        != {
+            "default": "deny",
+            "require": [
+                "pinned_provenance",
+                "verified_permission",
+                "reviewed_scope",
+                "required_notices",
+            ],
+        }
+        or registry.get("native_outline_approval") != [APPROVAL]
+        or date.today() < date(2026, 12, 12)
+        or snapshot.digest() != SNAPSHOT_SHA256
+    ):
+        raise PermissionError(
+            "missing or mismatched native outline approval or snapshot"
+        )
+
+
+def projection(snapshot: Snapshot) -> bytes:
+    """Build the public shape from explicitly selected fields of the pinned snapshot."""
+    markers = [
+        {"book": book, "code": code, "start_byte": start, "end_byte": end}
+        for _, _, _, book, start, end, code, _ in snapshot.markers
+    ]
+    marker_positions = {
+        f"{book}:{code}:{start}": (position, code)
+        for position, (_, _, _, book, start, _, code, _) in enumerate(
+            snapshot.markers, 1
+        )
+    }
+    sections: list[dict[str, object]] = []
+    kinds = {"d": "structural-anchor", "p": "structural-anchor", "is1": "introduction"}
+    for section_id, position, parent, _ in snapshot.sections:
+        marker_position, code = marker_positions[str(section_id)]
+        sections.append(
+            {
+                "id": section_id,
+                "position": position,
+                "parent_position": parent,
+                "marker_position": marker_position,
+                "kind": kinds.get(str(code), "section-heading"),
+            }
+        )
+    passages: dict[object, list[dict[str, object]]] = {
+        passage_id: [] for passage_id, *_ in snapshot.passages
+    }
+    for passage_id, position, _, _, _, numbered, structural in snapshot.spans:
+        passages[passage_id].append(
+            {
+                "position": position,
+                "kind": "numbered" if numbered is not None else "structural",
+                "locator": numbered if numbered is not None else structural,
+            }
+        )
+    return json_bytes(
         {
-            "edition": webc_candidate.EDITION_DATA,
-            "native_units": list(webc_candidate.projection(books)),
+            "schema_version": 1,
+            "outline_id": OUTLINE,
+            "edition_id": webc_load.KEY[0],
+            "source": webc.SOURCE,
+            "source_revision": webc.REVISION,
+            "markers": markers,
+            "sections": sections,
+            "passages": [
+                {"id": key, "spans": spans} for key, spans in passages.items()
+            ],
+            "links": [
+                {
+                    "section_id": section,
+                    "position": position,
+                    "passage_id": passage,
+                    "start_basis": start,
+                    "end_basis": end,
+                    "boundary_origin": (
+                        "sacra73-inference"
+                        if "inferred" in (start, end)
+                        else "source-anchor"
+                    ),
+                }
+                for section, position, passage, start, end in snapshot.links
+            ],
         }
     )
-    if webc.digest(data) != CLEARED_JSON_SHA256:
-        raise PermissionError("projection differs from the cleared WEBC JSON")
-    manifest = json_bytes(
+
+
+def export_candidate(out: Path, snapshot: Snapshot) -> None:
+    """Stage the approved outline dataset without any source wording."""
+    with (ROOT / "docs/sources.toml").open("rb") as stream:
+        require_outline_approval(tomllib.load(stream), snapshot)
+    notice = (
+        "Source: eBible.org, World English Bible (Catholic). World English Bible is "
+        "a trademark of eBible.org. The publisher's Public Domain dedication and "
+        "trademark terms apply to the source wording. This dataset includes no "
+        f"source wording. Publisher terms: {webc.RIGHTS_URL}\n"
+        "Sacra73 factual metadata: CC0-1.0. Sacra73 original inference identified "
+        "by sacra73-inference: CC-BY-4.0, attribute to Sacra73. "
+        "Sacra73 makes no claim to rights in the upstream source.\n"
+    )
+    files = {"outline.json": projection(snapshot), "NOTICE.txt": notice.encode()}
+    files["outline-manifest.json"] = json_bytes(
         {
-            "approval": approval,
-            "source": webc.SOURCE,
-            "notice": webc_candidate.NOTICE,
-            "outlines": "HOLD",
+            "schema_version": 1,
+            "dataset_id": OUTLINE,
+            "dataset_version": DATASET_VERSION,
+            "approval": {**APPROVAL, "decided_on": "2026-12-12"},
+            "source_url": webc.URL,
+            "wording_dataset": {
+                "dataset_version": "0.2.0",
+                "manifest": WEBC_MANIFEST,
+                "manifest_sha256": WEBC_MANIFEST_SHA256,
+            },
+            "coverage": {
+                "markers": len(snapshot.markers),
+                "sections": len(snapshot.sections),
+                "passages": len(snapshot.passages),
+                "spans": len(snapshot.spans),
+            },
             "artifacts": {
-                "webc.json": {"sha256": webc.digest(data), "bytes": len(data)}
+                name: {"bytes": len(data), "sha256": webc.digest(data)}
+                for name, data in files.items()
             },
         }
     )
+    files["SHA256SUMS"] = "".join(
+        f"{webc.digest(data)}  {name}\n" for name, data in sorted(files.items())
+    ).encode()
     webc_candidate.private_directory(out)
-    (out / "webc.json").write_bytes(data)
-    (out / "manifest.json").write_bytes(manifest)
+    for name, data in files.items():
+        (out / name).write_bytes(data)
 
 
 def main() -> None:
@@ -377,7 +512,7 @@ def main() -> None:
                 f"{'inserted' if inserted else 'verified existing'}"
             )
     if args.candidate:
-        export_candidate(args.candidate, books)
+        export_candidate(args.candidate, snapshot)
 
 
 if __name__ == "__main__":

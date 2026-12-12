@@ -12,13 +12,24 @@
     "marker_records": 257,
     "sections": 151,
     "snapshot_sha256": "df2783814ea191ed03c4120c9a223d3faabe099508ffc4c96f34b9b2dd131eb2",
-    "publication_status": "hold"
+    "publication_status": "rights-cleared-candidate"
   },
   "datasets": [
     {
       "dataset_version": "0.1.0",
       "manifest": "https://github.com/jesuserro/sacra73/releases/download/v0.1.1/manifest.json",
       "manifest_sha256": "8c980fcbe59532f43cbba6fc9b53467b7ac34efd3fdf530ed2d7953532dbf1ba"
+    },
+    {
+      "dataset_version": "0.2.0",
+      "manifest": "https://github.com/jesuserro/sacra73/releases/download/v0.3.0/manifest.json",
+      "manifest_sha256": "03f2848fa9cbe7f1dc03d6457cafe97986752359e3be764caa8fd4b41f1e64f2"
+    },
+    {
+      "dataset_id": "eng-web-c-native",
+      "dataset_version": "0.1.0",
+      "manifest": "https://github.com/jesuserro/sacra73/releases/download/v0.4.0/outline-manifest.json",
+      "manifest_sha256": "e28abb5bdc68b41ee67892c55c812fbe0003a8064825f2fb7c1dc24c6ef74195"
     }
   ]
 }

@@ -73,3 +73,16 @@ applies separately to factual book mappings and coverage and artifact
 metadata for the same scope. The [WEBC source review](webc.md) records
 all other retained private material and the evidence for the 139 included structural units. The
 default for other revisions, material and formats remains deny.
+
+## WEBC native outline JSON approval
+
+The Sacra73 Director approved the exact native outline snapshot pinned in the
+[source registry](sources.toml) for JSON distribution. CC0-1.0 applies to
+Sacra73 factual marker codes and positions, section identities and hierarchy,
+and native passage locators and their relationships. CC-BY-4.0 applies to
+original Sacra73 ranges explicitly labeled `sacra73-inference`.
+
+The export excludes all source wording, notes, front matter, archived material
+and Navarra content. It retains eBible.org attribution and terms and links
+to the existing WEBC wording distribution. The approval authorizes this
+field scope and format. The Director controls publication separately.

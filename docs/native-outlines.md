@@ -16,8 +16,10 @@ existing unnumbered unit. A Psalm major heading links to the following
 numbered units up to the next major heading or book end. Psalm titles nest
 under the preceding major heading. A regular section heading links to
 following units within the chapter up to the next comparable heading.
-These text boundaries are inferred. Introduction headings have source
-locations only. Speaker and catalogue labels are retained as private marker
+These text boundaries are inferred. The 138 Psalm titles are structural text anchors only. They imply neither
+Psalm-wide nor acrostic ranges. The outline makes no claim to complete
+segmentation. Exactly two `is1` sections are classified as introductions
+with source locations and zero passage links. Speaker and catalogue labels are retained as private marker
 metadata. Auxiliary heading wording stays in the pinned archive.
 
 ## Rehearsal and recovery
@@ -51,12 +53,26 @@ Director's activation procedure.
 
 ## Export review
 
-`--candidate .webc/<new-directory>` stages the exact previously cleared WEBC
-JSON with checksum and publisher notice. It requires the pinned archive
-projection and matching approval registry. The candidate manifest marks
-outlines HOLD. Any new outline distribution, auxiliary heading wording,
-range inference or derived metadata needs a specific rights decision.
-The Navarra index remains quarantined pending EUNSA's response.
+`--candidate .webc/<new-directory>` stages the outline dataset privately.
+The directory contains `outline.json`, `outline-manifest.json`, `NOTICE.txt`
+and `SHA256SUMS`. Run `sha256sum -c SHA256SUMS` from that directory to
+verify the three covered files.
+
+The [source registry](sources.toml) records the Director's approval for JSON
+from the exact USFM archive and recovered snapshot, with USFX pinned as
+independent validation. Project factual metadata is CC0-1.0. Sacra73's
+original boundaries with `boundary_origin: sacra73-inference` are CC-BY-4.0.
+Attribute inference to Sacra73. All source wording, notes, front matter,
+archive members and Navarra material are excluded. The manifest links to the
+separately released WEBC wording dataset and retains eBible.org attribution,
+publisher terms and trademark notice. Release publication requires a separate
+decision. The planned outline manifest URL identifies the candidate asset.
+
+Marker offsets locate raw USFM lines within their native book. Positions in
+the marker array are one-based in source order. Sections reference these
+positions and carry a separate section position for hierarchy. Links
+reference section and passage IDs. A passage contains ordered, typed locators
+for WEBC numbered or structural units, which resolve in the linked dataset.
 
 Marker meanings follow the USFM specification.
 [Section headings](https://docs.usfm.bible/usfm/3.1.2/para/titles-sections/s.html) ·

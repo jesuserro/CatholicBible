@@ -795,9 +795,136 @@ def check_native_outline(
             reviewed_on=reviewed_on,
             dry_run=True,
         )
-    native_outlines.export_candidate(out, books)
-    assert (out / "webc.json").is_file()
-    assert json.loads((out / "manifest.json").read_bytes())["outlines"] == "HOLD"
+    check_outline_export(out, snapshot)
+
+
+def check_outline_export(out: Path, snapshot: native_outlines.Snapshot) -> None:
+    native_outlines.export_candidate(out, snapshot)
+    duplicate = out.with_name(out.name + "-repeat")
+    native_outlines.export_candidate(duplicate, snapshot)
+    files = {f.name: f.read_bytes() for f in out.iterdir()}
+    assert files == {f.name: f.read_bytes() for f in duplicate.iterdir()}
+    assert set(files) == {
+        "outline.json",
+        "outline-manifest.json",
+        "NOTICE.txt",
+        "SHA256SUMS",
+    }
+    for line in files["SHA256SUMS"].decode().splitlines():
+        checksum, name = line.split("  ")
+        assert webc.digest(files[name]) == checksum
+    manifest = json.loads(files["outline-manifest.json"])
+    technical = json.loads((ROOT / "releases/v0.4.0.json").read_bytes())
+    assert technical["datasets"][-1]["manifest_sha256"] == webc.digest(
+        files["outline-manifest.json"]
+    )
+    assert manifest["wording_dataset"] == technical["datasets"][1]
+    assert manifest["approval"]["snapshot_sha256"] == snapshot.digest()
+    for name in ("outline.json", "NOTICE.txt"):
+        assert manifest["artifacts"][name] == {
+            "bytes": len(files[name]),
+            "sha256": webc.digest(files[name]),
+        }
+
+    with (ROOT / "docs/sources.toml").open("rb") as stream:
+        registry = tomllib.load(stream)
+    for approval_field in (
+        "archive_sha256",
+        "usfx_sha256",
+        "snapshot_sha256",
+        "factual_scope",
+        "format",
+    ):
+        with pytest.raises(PermissionError):
+            native_outlines.require_outline_approval(
+                {
+                    **registry,
+                    "native_outline_approval": [
+                        {**native_outlines.APPROVAL, approval_field: "unexpected"},
+                    ],
+                },
+                snapshot,
+            )
+    with pytest.raises(PermissionError):
+        native_outlines.export_candidate(
+            out.with_name("denied-" + out.name), replace(snapshot, links=[])
+        )
+    assert not out.with_name("denied-" + out.name).exists()
+    check_outline_projection(files["outline.json"], snapshot)
+
+
+def check_outline_projection(data: bytes, snapshot: native_outlines.Snapshot) -> None:
+    assert all(
+        value not in data
+        for value in (b".webc", b".usfm", b"wording", b"Navarra", b"FRT")
+    )
+    doc = json.loads(data)
+    assert set(doc) == {
+        "schema_version",
+        "outline_id",
+        "edition_id",
+        "source",
+        "source_revision",
+        "markers",
+        "sections",
+        "links",
+        "passages",
+    }
+    assert doc["markers"] == [
+        dict(book=book, code=code, start_byte=start, end_byte=end)
+        for _, _, _, book, start, end, code, _ in snapshot.markers
+    ]
+    linked = {link["section_id"] for link in doc["links"]}
+    assert len(doc["sections"]) == len(snapshot.sections)
+    for section, (section_id, position, parent, _) in zip(
+        doc["sections"], snapshot.sections, strict=True
+    ):
+        marker = doc["markers"][section["marker_position"] - 1]
+        code = marker["code"]
+        assert section_id == f"{marker['book']}:{code}:{marker['start_byte']}"
+        assert section == {
+            "id": section_id,
+            "position": position,
+            "parent_position": parent,
+            "marker_position": section["marker_position"],
+            "kind": {
+                "is1": "introduction",
+                "d": "structural-anchor",
+                "p": "structural-anchor",
+            }.get(code, "section-heading"),
+        }
+        assert (section_id in linked) == (code != "is1")
+    assert doc["links"] == [
+        dict(
+            section_id=section,
+            position=position,
+            passage_id=passage,
+            start_basis=start,
+            end_basis=end,
+            boundary_origin=(
+                "sacra73-inference" if start == "inferred" else "source-anchor"
+            ),
+        )
+        for section, position, passage, start, end in snapshot.links
+    ]
+    assert [p["id"] for p in doc["passages"]] == [row[0] for row in snapshot.passages]
+    spans: list[tuple[object, ...]] = []
+    for passage in doc["passages"]:
+        assert set(passage) == {"id", "spans"}
+        for span in passage["spans"]:
+            assert set(span) == {"position", "kind", "locator"}
+            assert span["kind"] in {"numbered", "structural"}
+            numbered = span["kind"] == "numbered"
+            spans.append(
+                (
+                    passage["id"],
+                    span["position"],
+                    *webc_load.KEY,
+                    span["locator"] if numbered else None,
+                    None if numbered else span["locator"],
+                )
+            )
+    assert spans == snapshot.spans
 
 
 def check_outline_constraints(
