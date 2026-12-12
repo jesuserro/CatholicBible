@@ -7,14 +7,15 @@ import secrets
 import subprocess
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from time import perf_counter
 from uuid import uuid4
 
 import psycopg
 import pytest
 
-from sacra73 import catalogue
+from sacra73 import catalogue, webc, webc_candidate, webc_load, webc_verify
 from sacra73.ingest import CANON, RELEASE_DIGESTS, RELEASE_MANIFEST, load_catalogue
 
 pytestmark = pytest.mark.database
@@ -24,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 @dataclass(frozen=True)
 class Database:
     compose: list[str]
-    env: dict[str, str]
+    env: dict[str, str] = field(repr=False)
     port: int = 0
 
     def run(self, *args: str, data: bytes | None = None) -> bytes:
@@ -62,7 +63,7 @@ class Database:
         )
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def database() -> Iterator[Database]:
     project = f"sacra73-db-test-{uuid4().hex[:12]}"
     compose = [
@@ -80,7 +81,7 @@ def database() -> Iterator[Database]:
     env = {
         key: value
         for key, value in os.environ.items()
-        if not key.startswith("COMPOSE_")
+        if not key.startswith(("COMPOSE_", "PG"))
     }
     env.update(
         {
@@ -199,8 +200,11 @@ def test_postgresql_foundation(
 
     with database.connect("owner") as owner:
         assert owner.execute("SHOW server_version_num").fetchone() == ("190000",)
-        assert owner.execute("SELECT id FROM databasechangelog").fetchall() == [
-            ("001-foundation",)
+        assert owner.execute(
+            "SELECT id FROM databasechangelog ORDER BY orderexecuted"
+        ).fetchall() == [
+            ("001-foundation",),
+            ("002-native-scripture",),
         ]
         for role in ("s73_owner", "s73_ingest", "s73_reader"):
             assert owner.execute(
@@ -374,6 +378,239 @@ def test_postgresql_foundation(
         assert owner.execute(
             "SELECT format, license FROM source.publication_approval ORDER BY format"
         ).fetchall() == [("CSV", "CC0-1.0"), ("JSON", "CC0-1.0")]
-        assert owner.execute("SELECT id FROM databasechangelog").fetchall() == [
-            ("001-foundation",)
+        assert owner.execute(
+            "SELECT id FROM databasechangelog ORDER BY orderexecuted"
+        ).fetchall() == [
+            ("001-foundation",),
+            ("002-native-scripture",),
         ]
+
+
+def test_webc_ingest_transaction(
+    database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database.run("run", "--rm", "--build", "migrate")
+    book = webc.parse_book(
+        "synthetic.usfm", b"\\id GEN fixture\n\\c 1\n\\v 1-2 Example.\n", "GEN", 1, 1
+    )
+    books = [book]
+    monkeypatch.setattr(
+        webc_load, "SILVER_SHA256", webc_load.snapshot_digest(webc_load.records(books))
+    )
+    with database.connect("ingest") as ingest:
+        load_catalogue(ingest)
+        with pytest.raises(PermissionError):
+            webc_load.load(ingest, books)
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), ingest.transaction():
+            webc_load.authorize(ingest)
+    with database.connect("owner") as owner:
+        webc_load.authorize(owner)
+    with database.connect("ingest") as ingest:
+        duplicate = replace(book, units=(book.units[0], book.units[0]))
+        with monkeypatch.context() as patched:
+            patched.setattr(
+                webc_load,
+                "SILVER_SHA256",
+                webc_load.snapshot_digest(webc_load.records([duplicate])),
+            )
+            with pytest.raises(psycopg.errors.UniqueViolation):
+                webc_load.load(ingest, [duplicate])
+        assert ingest.execute(
+            "SELECT COUNT(*) FROM scripture.native_book"
+        ).fetchone() == (0,)
+        ingest.rollback()
+        first = webc_load.load(ingest, books)
+        assert first.inserted
+        second = webc_load.load(ingest, books)
+        assert not second.inserted
+        assert first.source_sha256 == second.database_sha256
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), ingest.transaction():
+            ingest.execute("UPDATE scripture.native_unit SET wording = 'changed'")
+    with database.connect("owner") as owner:
+        owner.execute("UPDATE scripture.native_unit SET wording = 'conflict fixture'")
+    with database.connect("ingest") as ingest:
+        with pytest.raises(ValueError, match="conflicts"):
+            webc_load.load(ingest, books)
+        assert ingest.execute(
+            "SELECT wording FROM scripture.native_unit"
+        ).fetchall() == [("conflict fixture",)]
+    with (
+        database.connect("reader") as reader,
+        pytest.raises(psycopg.errors.InsufficientPrivilege),
+    ):
+        reader.execute("SELECT * FROM scripture.native_unit")
+
+
+@pytest.mark.skipif(
+    os.environ.get("S73_FULL_WEBC") != "1",
+    reason="requires private pinned eBible snapshots",
+)
+def test_webc_full_source(database: Database) -> None:
+    raw = ROOT / ".webc" / f"{webc.DIGEST}.zip"
+    usfx = ROOT / ".webc" / f"{webc.USFX_DIGEST}.zip"
+    candidate = ROOT / ".webc" / f"candidate-{uuid4().hex[:12]}"
+    started = perf_counter()
+    books, inventory = webc.parse(raw)
+    parsing = perf_counter() - started
+    started = perf_counter()
+    webc_verify.verify_source(raw, books)
+    comparison = webc_verify.compare_usfx(usfx, books)
+    assert comparison == {
+        "matched": 35408,
+        "coordinate_differences": 0,
+        "wording_differences": 0,
+    }
+    validated = perf_counter() - started
+    database.run("run", "--rm", "--build", "migrate")
+    with database.connect("owner") as owner:
+        webc_load.authorize(owner)
+    with database.connect("ingest") as ingest:
+        load_catalogue(ingest)
+        started = perf_counter()
+        first = webc_load.load(ingest, books)
+        first_seconds = perf_counter() - started
+        started = perf_counter()
+        second = webc_load.load(ingest, books)
+        second_seconds = perf_counter() - started
+        assert first.inserted and not second.inserted
+        assert first.source_sha256 == first.database_sha256 == second.database_sha256
+    database.run(
+        "exec",
+        "-T",
+        "db",
+        "createdb",
+        "-U",
+        "postgres",
+        "-O",
+        "s73_owner",
+        "s73_webc_candidate",
+    )
+    started = perf_counter()
+    with database.connect("owner", dbname="s73_webc_candidate") as publisher:
+        webc_candidate.write_publication_db(publisher, books)
+    publication_copy = perf_counter() - started
+
+    def dump(form: str) -> bytes:
+        # The psql restrict token is deterministic for this isolated, trusted source.
+        token = "Sacra73WEBC" + webc.REVISION.replace("-", "")
+        extra = ["--restrict-key", token] if form == "plain" else []
+        return database.run(
+            "exec",
+            "-T",
+            "db",
+            "pg_dump",
+            "-U",
+            "s73_owner",
+            "--no-owner",
+            "--no-acl",
+            "--schema=webc",
+            f"--format={form}",
+            *extra,
+            "s73_webc_candidate",
+        )
+
+    timings = webc_candidate.build_candidate(candidate, books, dump)
+    started = perf_counter()
+    expected = list(webc_candidate.projection(books))
+    assert (
+        json.loads((candidate / "webc.json").read_bytes())["native_units"] == expected
+    )
+    assert [
+        json.loads(row) for row in (candidate / "webc.jsonl").read_bytes().splitlines()
+    ] == expected
+    with (candidate / "webc.csv").open(newline="", encoding="utf-8") as stream:
+        assert list(csv.DictReader(stream)) == [
+            {key: str(value) for key, value in row.items()} for row in expected
+        ]
+    txt = (candidate / "webc.txt").read_text(encoding="utf-8")
+    cursor = 0
+    for book in books:
+        md = (candidate / "markdown" / f"{book.units[0].native_book}.md").read_text(
+            "utf-8"
+        )
+        for unit in book.units:
+            lines = "".join(f"    {line}\n" for line in unit.wording.split("\n"))
+            if (
+                f"**{unit.label}**\n\n{lines}\n^{unit.locator.replace('.', '-')}\n"
+                not in md
+            ):
+                raise ValueError(f"{unit.locator}: Markdown reconstruction differs")
+            block = f"[{unit.locator}]\n{unit.wording}\n\n"
+            found = txt.find(block, cursor)
+            if found == -1:
+                raise ValueError(f"{unit.locator}: TXT reconstruction differs")
+            cursor = found + len(block)
+    projection_validation = perf_counter() - started
+
+    started = perf_counter()
+    for dbname, artifact in (
+        ("webc_restore_sql", "webc.sql"),
+        ("webc_restore_dump", "webc.dump"),
+    ):
+        database.run(
+            "exec", "-T", "db", "createdb", "-U", "postgres", "-O", "s73_owner", dbname
+        )
+        if artifact.endswith(".sql"):
+            args = [
+                "psql",
+                "-X",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "--single-transaction",
+                "-f",
+                "-",
+            ]
+        else:
+            args = [
+                "pg_restore",
+                "--no-owner",
+                "--no-acl",
+                "--exit-on-error",
+                "--single-transaction",
+            ]
+            toc = database.run(
+                "exec",
+                "-T",
+                "db",
+                "pg_restore",
+                "--list",
+                data=(candidate / artifact).read_bytes(),
+            )
+            assert b" native_unit " in toc and b" edition " in toc
+            assert all(
+                name not in toc for name in (b"native_chapter", b"book_name", b"ACL")
+            )
+        database.run(
+            "exec",
+            "-T",
+            "db",
+            *args,
+            "-U",
+            "s73_owner",
+            "-d",
+            dbname,
+            data=(candidate / artifact).read_bytes(),
+        )
+        with database.connect("owner", dbname=dbname) as restored:
+            webc_candidate.check_publication_db(restored, books)
+    restore_seconds = perf_counter() - started
+    evidence = {
+        "parsing_seconds": parsing,
+        "source_validation_seconds": validated,
+        "first_copy_seconds": first.copy_seconds,
+        "first_load_seconds": first_seconds,
+        "first_load_validation_and_overhead_seconds": first_seconds
+        - first.copy_seconds,
+        "rerun_seconds": second_seconds,
+        "rerun_copy_seconds": second.copy_seconds,
+        "publication_copy_and_validation_seconds": publication_copy,
+        "projection_seconds": timings,
+        "projection_validation_seconds": projection_validation,
+        "restore_checks_seconds": restore_seconds,
+        "database_sha256": first.database_sha256,
+        "source_sha256": first.source_sha256,
+        "comparison": comparison,
+        "source_archive": {"bytes": raw.stat().st_size, "members": inventory},
+    }
+    (candidate / "validation.json").write_bytes(catalogue.json_bytes(evidence))
+    print(f"WEBC evidence: {candidate}")

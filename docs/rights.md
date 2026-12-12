@@ -59,3 +59,14 @@ relationships, and interpretation. Editorial assertions carry source or
 evidence locators and their own review status. Use pending, accepted, or
 rejected review decisions and preserve attribution, reviewer, and revision.
 Editorial acceptance and permission to publish are independent decisions.
+
+## WEBC candidate
+
+The [WEBC source review](webc.md) records the exact source pin and the
+publisher’s Public Domain dedication for the Bible text. The pending
+publication scope covers numbered verse wording and native locators.
+The original terms and auxiliary material remain in the private snapshot.
+The Director reviews the exact Scripture revision and project-authored
+mapping and coverage metadata for every proposed format. The existing
+catalogue approval remains limited to its pinned CSV and JSON. Database
+ingestion authorization is independent of distribution clearance.

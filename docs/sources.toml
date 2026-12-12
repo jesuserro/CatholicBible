@@ -49,6 +49,10 @@ quarantine = true
 [[sources]]
 id = "ebible-web-catholic"
 name = "eBible World English Bible Catholic"
+source_id = "eng-web-c"
+source_revision = "2026-12-07"
+source_sha256 = "69d34bc4ecbc086aa966abc71ee1513ffe95dbfd5a3a410eddd7896b1b7c019b"
+terms = "https://ebible.org/eng-web-c/copyright.htm"
 status = "candidate"
 paths = []
 license_status = "unknown"

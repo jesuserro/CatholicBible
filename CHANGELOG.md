@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.0 candidate
+
+- Added pinned WEBC ingestion for the complete Catholic book set and the
+  revision-scoped native unit schema.
+- Added private, rights-gated distribution candidates with cross-format
+  validation and PostgreSQL restores.
+
+See the [v0.3.0 candidate notes](releases/v0.3.0.md) for source and scope.
+
 ## v0.2.1 candidate
 
 - Use focused local validation and require the full hosted PR check on the

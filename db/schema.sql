@@ -174,3 +174,72 @@ GRANT SELECT, INSERT ON source.revision, source.publication_approval,
     scripture.book, scripture.canon_member, scripture.book_name TO s73_ingest;
 GRANT USAGE ON SCHEMA scripture TO s73_reader;
 GRANT SELECT ON scripture.book, scripture.canon_member, scripture.book_name TO s73_reader;
+
+--changeset sacra73:002-native-scripture
+CREATE TABLE source.ingestion_authorization (
+    edition_id text NOT NULL,
+    source_id text NOT NULL,
+    source_version text NOT NULL,
+    archive_sha256 text NOT NULL CHECK (archive_sha256 ~ '^[0-9a-f]{64}$'),
+    title text NOT NULL CHECK (title <> ''),
+    language text NOT NULL CHECK (language <> ''),
+    edition_version text NOT NULL CHECK (edition_version <> ''),
+    PRIMARY KEY (edition_id, source_id, source_version),
+    FOREIGN KEY (edition_id, source_id, source_version) REFERENCES scripture.edition
+);
+
+CREATE TABLE scripture.native_book (
+    edition_id text NOT NULL,
+    source_id text NOT NULL,
+    source_version text NOT NULL,
+    native_book text NOT NULL CHECK (native_book <> ''),
+    book_id text NOT NULL REFERENCES scripture.book,
+    source_position integer NOT NULL CHECK (source_position > 0),
+    member text NOT NULL CHECK (member <> ''),
+    member_sha256 text NOT NULL CHECK (member_sha256 ~ '^[0-9a-f]{64}$'),
+    PRIMARY KEY (edition_id, source_id, source_version, native_book),
+    UNIQUE (edition_id, source_id, source_version, source_position),
+    UNIQUE (edition_id, source_id, source_version, book_id),
+    FOREIGN KEY (edition_id, source_id, source_version) REFERENCES source.ingestion_authorization
+);
+
+CREATE TABLE scripture.native_chapter (
+    edition_id text NOT NULL,
+    source_id text NOT NULL,
+    source_version text NOT NULL,
+    native_book text NOT NULL,
+    chapter_label text NOT NULL CHECK (chapter_label <> ''),
+    position integer NOT NULL CHECK (position > 0),
+    PRIMARY KEY (edition_id, source_id, source_version, native_book, chapter_label),
+    UNIQUE (edition_id, source_id, source_version, native_book, position),
+    FOREIGN KEY (edition_id, source_id, source_version, native_book)
+        REFERENCES scripture.native_book
+);
+
+CREATE TABLE scripture.native_unit (
+    edition_id text NOT NULL,
+    source_id text NOT NULL,
+    source_version text NOT NULL,
+    native_book text NOT NULL,
+    chapter_label text NOT NULL,
+    locator text NOT NULL CHECK (locator <> ''),
+    verse_label text NOT NULL CHECK (verse_label <> ''),
+    first_verse integer NOT NULL CHECK (first_verse >= 0),
+    first_segment text NOT NULL,
+    last_verse integer NOT NULL,
+    last_segment text NOT NULL,
+    position integer NOT NULL CHECK (position > 0),
+    start_byte integer NOT NULL CHECK (start_byte >= 0),
+    end_byte integer NOT NULL CHECK (end_byte > start_byte),
+    wording text NOT NULL,
+    PRIMARY KEY (edition_id, source_id, source_version, locator),
+    UNIQUE (edition_id, source_id, source_version, native_book, position),
+    UNIQUE (edition_id, source_id, source_version, native_book, chapter_label, verse_label),
+    FOREIGN KEY (edition_id, source_id, source_version, native_book, chapter_label)
+        REFERENCES scripture.native_chapter,
+    CHECK ((first_verse, first_segment COLLATE "C") <= (last_verse, last_segment COLLATE "C"))
+);
+
+GRANT SELECT ON source.ingestion_authorization, scripture.edition TO s73_ingest;
+GRANT SELECT, INSERT ON scripture.native_book, scripture.native_chapter,
+    scripture.native_unit TO s73_ingest;
