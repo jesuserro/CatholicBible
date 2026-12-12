@@ -1,21 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-from dataclasses import replace
-from datetime import date
 from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
 
-from sacra73.webc import DIGEST, REVISION, SOURCE, digest, parse_book, read_archive
-from sacra73.webc_candidate import (
-    FORMATS,
-    METADATA_SCOPE,
-    PUBLIC_APPROVALS,
-    SCOPE,
-    TERMS,
-    Approval,
-    require_public_approval,
-)
+from sacra73.webc import DIGEST, digest, parse_book, read_archive
 
 SYNTHETIC = (
     "\ufeff\\id ESG synthetic\r\n\\c 1  \r\n"
@@ -70,26 +59,3 @@ def test_zip_rejects_wrong_digest(tmp_path: Path) -> None:
     path.write_bytes(b"fixture")
     with pytest.raises(ValueError, match="digest"):
         read_archive(path, DIGEST)
-
-
-@pytest.mark.parametrize("form", FORMATS)
-def test_candidate_publication_default_deny(form: str) -> None:
-    with pytest.raises(PermissionError):
-        require_public_approval(form, PUBLIC_APPROVALS)
-    decision = Approval(
-        SOURCE,
-        REVISION,
-        DIGEST,
-        form,
-        TERMS,
-        SCOPE,
-        "Director",
-        date.today(),
-        METADATA_SCOPE,
-        "fixture terms",
-    )
-    require_public_approval(form, (decision,))
-    with pytest.raises(PermissionError):
-        require_public_approval(form, (replace(decision, metadata_scope=""),))
-    with pytest.raises(PermissionError):
-        require_public_approval(form, (decision, decision))

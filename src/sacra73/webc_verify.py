@@ -7,6 +7,8 @@ from pathlib import Path
 
 from sacra73.webc import DIGEST, USFX_DIGEST, Book, read_archive
 
+NON_NUMBERED = {"psalm_superscriptions": 138, "sirach_51_prayer_heading": 1}
+
 
 def usfx_units(book: ET.Element) -> dict[tuple[str, str], str]:
     result: dict[tuple[str, str], str] = {}
@@ -119,3 +121,14 @@ def verify_source(path: Path, books: list[Book]) -> None:
                 or (unit.end != len(raw) and raw[unit.end - 1 : unit.end] != b"\n")
             ):
                 raise ValueError(f"{book.member}: verse byte offsets mismatch")
+
+    psalms = next(members[b.member] for b in books if b.units[0].native_book == "PSA")
+    sirach = next(members[b.member] for b in books if b.units[0].native_book == "SIR")
+    prayer = re.search(rb"(?m)^\\c 51 +\n(.*?)^\\v 1 ", sirach, re.DOTALL)
+    if {
+        "psalm_superscriptions": len(re.findall(rb"(?m)^\\d ", psalms)),
+        "sirach_51_prayer_heading": (
+            len(re.findall(rb"(?m)^\\p [^ \r\n]", prayer[1])) if prayer else 0
+        ),
+    } != NON_NUMBERED:
+        raise ValueError("unnumbered source text inventory differs")

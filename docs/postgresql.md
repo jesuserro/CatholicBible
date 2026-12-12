@@ -125,7 +125,7 @@ verified database port and the appropriate owner connection in a private
 versification. Run the same command with the ingest connection to load it.
 
 ```sh
-archive=.webc/69d34bc4ecbc086aa966abc71ee1513ffe95dbfd5a3a410eddd7896b1b7c019b.zip
+archive="$HOME/.local/share/sacra73/webc/69d34bc4ecbc086aa966abc71ee1513ffe95dbfd5a3a410eddd7896b1b7c019b.zip"
 PYTHONPATH=src uv run --no-sync python -m sacra73.webc_load "$archive" \
   --port "${port##*:}" --authorize
 PYTHONPATH=src uv run --no-sync python -m sacra73.webc_load "$archive" \
@@ -138,3 +138,17 @@ pinned Silver digest, COPY and exact readback. A repeat with identical
 records performs no writes. A conflicting or partial revision aborts.
 The ingest role cannot change wording or create WEBC ingestion
 authorizations. It retains its existing catalogue permissions.
+
+Before cleaning up the task worktree, the Director copies the pinned
+archives and private evidence to a mode-0700 directory at
+`~/.local/share/sacra73/webc/`, outside either checkout. Verify SHA-256
+after copying and keep the digest-named archives read-only. Use that
+private USFM pin for any later canonical activation.
+
+Canonical WEBC access remains under the migration owner’s control.
+The existing reader role receives no native table grants in this wave.
+After separate review of the canonical data and access scope, the owner
+can expose only the approved edition, revision and columns through a
+dedicated read surface with explicit grants to intended readers. Avoid
+granting reader access to the underlying native tables, which can later
+contain additional editions or revisions.

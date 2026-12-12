@@ -35,23 +35,26 @@ trademark of eBible.org. Use the mark only for unchanged Bible wording.
 The private candidate retains the source identity and terms in its manifest
 and notice. [Publisher’s terms](https://ebible.org/eng-web-c/copyright.htm)
 
-The proposed scope covers the numbered verse wording and its native locators.
-The publisher’s Bible-text notice supplies no separate clearance evidence for
-front matter, headings, Psalm superscriptions, speaker and section labels,
-notes, cross-references, Strong’s and other attributes, CSS, fonts, keys,
-signatures or certification images. These materials remain private in the
-pinned archive; typography and markers stay recoverable from its bytes.
-The Scripture-only scope excludes all Navarra and historical content.
+On 2026-12-12 the Sacra73 Director approved ingestion and distribution of
+the numbered verse wording and native locators of this exact revision in
+Markdown, TXT, CSV, JSON, JSONL, SQL and PostgreSQL custom format, including
+gzip and ZIP packaging. The Director checked the publisher's live terms,
+bundled notice, archive pins and candidate evidence. The
+[source registry](sources.toml) binds the decision to the exact archive
+and dataset version. The Director separately approved Sacra73-authored
+factual book mappings and coverage and artifact metadata for this scope
+under CC0-1.0. The v0.1.1 bilingual catalogue retains its separate CSV and
+JSON scope. The WEBC downloads do not embed its bilingual names.
 
-Every format has a pending Director decision. The proposed public formats
-are Markdown, TXT, CSV, JSON, JSONL, SQL and PostgreSQL custom dump. Confirm
-the exact archive revision, verse-only scope and notices for each format.
-The candidate’s own locator, book mapping and coverage metadata also need
-approval for this format set. The earlier CC0-1.0 decision covers the
-released bilingual catalogue only, in its approved CSV and JSON. This
-candidate references that release and does not embed its bilingual names.
-The Public Domain dedication for WEBC and project-authored metadata terms
-are separate.
+Keep both pinned archives, all front matter, unnumbered source text,
+headings, notes, cross-references, formatting, Strong’s and other
+attributes, CSS, keys, signatures and certification material private.
+The full source documents remain recoverable from the pinned archive.
+The numbered projection covers all 73 books and all 35,408 numbered
+source units. The **138 native Psalm superscriptions** (USFM `\d`) and
+the **unnumbered prayer heading before Sirach 51:1** remain in the private
+original for future native non-numbered structural text review. The
+projection therefore has narrower scope than the complete source document.
 
 ## Reconciliation
 
@@ -129,7 +132,7 @@ snapshot.
 )
 ```
 
-Run the following command twice for independent PostgreSQL 19 smoke runs.
+Run the following command for a PostgreSQL 19 smoke on the exact candidate.
 Each verifies the source, loads by COPY, reruns the same revision, creates
 a fresh publication-only database, builds all formats privately, and
 restores and checks both SQL and custom-format dumps. Hosted CI exercises
@@ -140,12 +143,32 @@ uv sync --locked
 S73_FULL_WEBC=1 uv run --no-sync pytest -m database -k webc_full_source -s
 ```
 
-The generated `.webc/candidate-…` contains the exact-byte manifest,
-individual media checksums and size measurements, the rights notice, and
-`validation.json` with per-member source hashes and stage timings.
+The smoke records per-member source hashes and timings in an adjacent
+`candidate-….validation.json`. It validates the complete allowed file set,
+creates the upload staging directory, and restores its exact SQL and
+custom dump. Hosted CI exercises the parser, packaging gate and database
+contracts with synthetic inputs.
+
+To recreate staging from a verified candidate, pass the trusted candidate
+manifest digest recorded by its successful smoke. Use a fresh destination
+under the private `.webc` directory. The command checks the exact registry
+decision, coverage and provenance, every file digest and the complete file
+set before writing approved downloads.
+
+```sh
+PYTHONPATH=src uv run --no-sync python -m sacra73.webc_promote \
+  .webc/candidate-ID TRUSTED_CANDIDATE_MANIFEST_SHA256 .webc/upload-ID
+(cd .webc/upload-ID && sha256sum --check SHA256SUMS)
+```
+
+The downloadable set contains one deterministic Markdown ZIP (73 book
+files, format metadata and both notices), five individual gzip files
+(TXT, CSV, JSON, JSONL and SQL), the PostgreSQL custom dump, the manifest,
+`SHA256SUMS`, `NOTICE.txt` and the CC0 legal text. The ZIP metadata describes
+the source and scope without the outer manifest’s checksum of that ZIP.
 Markdown links use the source locator with hyphens replacing the dots.
 The CSV and JSONL files travel with the manifest and notice. SQL and the
 custom dump contain only the `webc` schema. Restore the custom dump using
 `--no-owner --no-acl`. Its PostgreSQL archive header includes creation time,
 so its checksum identifies an individual build. Compare restored records
-for reproducibility across custom dumps.
+across builds.

@@ -1,13 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Build a private WEBC review candidate. Every public format defaults to denied."""
+"""Build private WEBC projections for verification and staging."""
 
 import csv
 import gzip
 import json
 import stat
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
-from datetime import date
 from pathlib import Path
 from time import perf_counter
 
@@ -32,8 +30,6 @@ FORMATS = ("Markdown", "TXT", "CSV", "JSON", "JSONL", "SQL", "PostgreSQL custom"
 SCOPE = "WEBC verse wording and native locators only"
 METADATA_SCOPE = "Sacra73 book mappings, artifact and coverage metadata"
 TERMS = "Public Domain"
-# Each future approval must bind the exact archive, format, terms and scope.
-PUBLIC_APPROVALS: tuple["Approval", ...] = ()
 NOTICE = (
     "Bible text from eBible.org, the World English Bible (Catholic), dedicated to "
     "the Public Domain. World English Bible is a trademark of eBible.org. "
@@ -51,40 +47,6 @@ EDITION_DATA = {
     "source_url": URL,
     "notice": NOTICE,
 }
-
-
-@dataclass(frozen=True)
-class Approval:
-    source: str
-    revision: str
-    archive_sha256: str
-    format: str
-    terms: str
-    scope: str
-    reviewer: str
-    decided_on: date
-    metadata_scope: str
-    metadata_terms: str
-
-
-def require_public_approval(form: str, approvals: tuple[Approval, ...]) -> None:
-    relevant = [
-        a
-        for a in approvals
-        if (a.source, a.revision, a.format) == (SOURCE, REVISION, form)
-    ]
-    if not (
-        form in FORMATS
-        and len(relevant) == 1
-        and relevant[0].archive_sha256 == DIGEST
-        and relevant[0].terms == TERMS
-        and relevant[0].scope == SCOPE
-        and relevant[0].metadata_scope == METADATA_SCOPE
-        and relevant[0].metadata_terms.strip()
-        and relevant[0].reviewer.strip()
-        and relevant[0].decided_on <= date.today()
-    ):
-        raise PermissionError(f"public WEBC {form} distribution is not cleared")
 
 
 def private_directory(path: Path) -> None:
@@ -313,20 +275,22 @@ def build_candidate(
                 info.update(gzip_bytes=len(compressed), gzip_sha256=digest(compressed))
             artifacts[path.relative_to(out).as_posix()] = info
     compression_seconds = perf_counter() - started
-    rights: dict[str, dict[str, str]] = {}
-    for form in FORMATS:
-        try:
-            require_public_approval(form, PUBLIC_APPROVALS)
-            decision = "approved"
-        except PermissionError:
-            decision = "denied"
-        rights[form] = {
-            "public_distribution": decision,
-            "source_terms": TERMS,
-            "scope": SCOPE,
-            "project_metadata_scope": METADATA_SCOPE,
-        }
-    manifest = {
+    (out / "manifest.json").write_bytes(
+        json_bytes(candidate_manifest(books, artifacts))
+    )
+    return {
+        "projections": projection_seconds,
+        "sql": sql_seconds,
+        "custom_dump": dump_seconds,
+        "gzip": compression_seconds,
+    }
+
+
+def candidate_manifest(
+    books: list[Book],
+    artifacts: dict[str, dict[str, int | str]],
+) -> dict[str, object]:
+    return {
         "software_version": VERSION,
         "database_schema_version": 2,
         "dataset_version": DATASET,
@@ -334,7 +298,6 @@ def build_candidate(
         "edition": EDITION_DATA,
         "silver_sha256": SILVER_SHA256,
         "coverage": coverage(books),
-        "rights": rights,
         "compatible_catalogue": {
             "dataset_version": "0.1.0",
             "release": "v0.1.1",
@@ -343,11 +306,4 @@ def build_candidate(
             ),
         },
         "artifacts": artifacts,
-    }
-    (out / "manifest.json").write_bytes(json_bytes(manifest))
-    return {
-        "projections": projection_seconds,
-        "sql": sql_seconds,
-        "custom_dump": dump_seconds,
-        "gzip": compression_seconds,
     }

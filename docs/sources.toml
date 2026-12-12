@@ -55,9 +55,9 @@ source_sha256 = "69d34bc4ecbc086aa966abc71ee1513ffe95dbfd5a3a410eddd7896b1b7c019
 terms = "https://ebible.org/eng-web-c/copyright.htm"
 status = "candidate"
 paths = []
-license_status = "unknown"
-permission_status = "unknown"
-review_status = "pending"
+license_status = "verified-numbered-text"
+permission_status = "approved-scoped"
+review_status = "approved-scoped"
 quarantine = true
 
 [[sources]]
@@ -99,3 +99,28 @@ license_status = "unknown"
 permission_status = "unknown"
 review_status = "pending"
 quarantine = true
+
+[[webc_approval]]
+source = "eng-web-c"
+revision = "2026-12-07"
+archive_sha256 = "69d34bc4ecbc086aa966abc71ee1513ffe95dbfd5a3a410eddd7896b1b7c019b"
+dataset_version = "0.2.0"
+reviewer = "Sacra73 Director"
+decided_on = 2026-12-12
+ingestion = true
+text_terms = "Public Domain"
+text_scope = "WEBC verse wording and native locators only"
+metadata_terms = "CC0-1.0"
+metadata_scope = "Sacra73 book mappings, artifact and coverage metadata"
+formats = [
+  "Markdown",
+  "TXT",
+  "CSV",
+  "JSON",
+  "JSONL",
+  "SQL",
+  "PostgreSQL custom",
+]
+packaging = ["gzip", "zip"]
+publisher_terms = "https://ebible.org/eng-web-c/copyright.htm"
+bundled_terms = "copr.htm"

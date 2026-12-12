@@ -1,13 +1,19 @@
 {
   "software_version": "0.3.0",
   "database_schema_version": 2,
-  "webc_candidate": {
+  "webc": {
     "dataset_version": "0.2.0",
     "source": "eng-web-c",
     "edition_version": "2020 stable text edition",
     "source_revision": "2026-12-07",
     "source_sha256": "69d34bc4ecbc086aa966abc71ee1513ffe95dbfd5a3a410eddd7896b1b7c019b",
-    "publication_status": "pending-director-approval"
+    "publication_status": "approved-for-distribution",
+    "manifest_asset": "manifest.json",
+    "scope": "Numbered verse wording and native locators",
+    "source_terms": "Public Domain",
+    "metadata_terms": "CC0-1.0",
+    "reviewer": "Sacra73 Director",
+    "decided_on": "2026-12-12"
   },
   "datasets": [
     {

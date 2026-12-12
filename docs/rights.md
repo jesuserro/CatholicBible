@@ -60,13 +60,15 @@ evidence locators and their own review status. Use pending, accepted, or
 rejected review decisions and preserve attribution, reviewer, and revision.
 Editorial acceptance and permission to publish are independent decisions.
 
-## WEBC candidate
+## WEBC scoped approval
 
-The [WEBC source review](webc.md) records the exact source pin and the
-publisher’s Public Domain dedication for the Bible text. The pending
-publication scope covers numbered verse wording and native locators.
-The original terms and auxiliary material remain in the private snapshot.
-The Director reviews the exact Scripture revision and project-authored
-mapping and coverage metadata for every proposed format. The existing
-catalogue approval remains limited to its pinned CSV and JSON. Database
-ingestion authorization is independent of distribution clearance.
+On 2026-12-12 the Sacra73 Director approved the exact `eng-web-c` revision
+and digest recorded in the [source registry](sources.toml). The approval
+covers numbered verse wording and native locators for Markdown, TXT, CSV,
+JSON, JSONL, SQL and PostgreSQL custom dump, including gzip and ZIP
+packaging. The publisher’s Public Domain dedication and trademark
+condition apply to the verse wording. The project’s CC0-1.0 dedication
+applies separately to factual book mappings and coverage and artifact
+metadata for the same scope. The [WEBC source review](webc.md) records
+the retained private material, including native unnumbered text. The
+default for other revisions, material and formats remains deny.

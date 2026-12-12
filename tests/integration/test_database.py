@@ -1,21 +1,31 @@
 # SPDX-License-Identifier: Apache-2.0
 import csv
+import gzip
 import io
 import json
 import os
 import secrets
 import subprocess
+import tomllib
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
+from zipfile import ZipFile
 
 import psycopg
 import pytest
 
-from sacra73 import catalogue, webc, webc_candidate, webc_load, webc_verify
+from sacra73 import (
+    catalogue,
+    webc,
+    webc_candidate,
+    webc_load,
+    webc_promote,
+    webc_verify,
+)
 from sacra73.ingest import CANON, RELEASE_DIGESTS, RELEASE_MANIFEST, load_catalogue
 
 pytestmark = pytest.mark.database
@@ -542,6 +552,28 @@ def test_webc_full_source(database: Database) -> None:
             cursor = found + len(block)
     projection_validation = perf_counter() - started
 
+    candidate_digest = webc.digest((candidate / "manifest.json").read_bytes())
+    staged = candidate.with_name(candidate.name.replace("candidate-", "upload-"))
+    registry = tomllib.loads((ROOT / "docs/sources.toml").read_text("utf-8"))
+    webc_promote.stage(candidate, candidate_digest, staged, books, registry)
+    with ZipFile(staged / "webc-markdown.zip") as zipped:
+        markdown = {f"markdown/{b.units[0].native_book}.md" for b in books}
+        assert len(markdown) == 73
+        assert set(zipped.namelist()) == markdown | {
+            "NOTICE.txt",
+            "CC0-1.0.txt",
+            "metadata.json",
+        }
+        for name in markdown:
+            assert zipped.read(name) == (candidate / name).read_bytes()
+    checksums = (staged / "SHA256SUMS").read_text().splitlines()
+    assert {line.split("  ")[1] for line in checksums} == {
+        file.name for file in staged.iterdir() if file.name != "SHA256SUMS"
+    }
+    for line in checksums:
+        checksum, name = line.split("  ")
+        assert webc.digest((staged / name).read_bytes()) == checksum
+
     started = perf_counter()
     for dbname, artifact in (
         ("webc_restore_sql", "webc.sql"),
@@ -551,6 +583,7 @@ def test_webc_full_source(database: Database) -> None:
             "exec", "-T", "db", "createdb", "-U", "postgres", "-O", "s73_owner", dbname
         )
         if artifact.endswith(".sql"):
+            data = gzip.decompress((staged / "webc.sql.gz").read_bytes())
             args = [
                 "psql",
                 "-X",
@@ -561,6 +594,7 @@ def test_webc_full_source(database: Database) -> None:
                 "-",
             ]
         else:
+            data = (staged / artifact).read_bytes()
             args = [
                 "pg_restore",
                 "--no-owner",
@@ -574,7 +608,7 @@ def test_webc_full_source(database: Database) -> None:
                 "db",
                 "pg_restore",
                 "--list",
-                data=(candidate / artifact).read_bytes(),
+                data=data,
             )
             assert b" native_unit " in toc and b" edition " in toc
             assert all(
@@ -589,10 +623,17 @@ def test_webc_full_source(database: Database) -> None:
             "s73_owner",
             "-d",
             dbname,
-            data=(candidate / artifact).read_bytes(),
+            data=data,
         )
         with database.connect("owner", dbname=dbname) as restored:
             webc_candidate.check_publication_db(restored, books)
+            assert restored.execute(
+                """
+                SELECT schemaname, tablename FROM pg_tables
+                WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+                ORDER BY schemaname, tablename
+                """
+            ).fetchall() == [("webc", "edition"), ("webc", "native_unit")]
     restore_seconds = perf_counter() - started
     evidence = {
         "parsing_seconds": parsing,
@@ -610,7 +651,13 @@ def test_webc_full_source(database: Database) -> None:
         "database_sha256": first.database_sha256,
         "source_sha256": first.source_sha256,
         "comparison": comparison,
+        "candidate_manifest_sha256": candidate_digest,
+        "publishable_manifest_sha256": webc.digest(
+            (staged / "manifest.json").read_bytes()
+        ),
         "source_archive": {"bytes": raw.stat().st_size, "members": inventory},
     }
-    (candidate / "validation.json").write_bytes(catalogue.json_bytes(evidence))
-    print(f"WEBC evidence: {candidate}")
+    evidence_path = candidate.with_suffix(".validation.json")
+    evidence_path.write_bytes(catalogue.json_bytes(evidence))
+    print(f"WEBC evidence: {evidence_path}; upload staging: {staged}")
+    print(f"WEBC candidate manifest SHA-256: {candidate_digest}")
