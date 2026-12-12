@@ -119,7 +119,9 @@ It reads the pinned archives from the ignored private directory and uses
 the generated test project’s port and passwords.
 
 After separate Director approval for canonical activation and a verified
-backup, apply migration 002 and load the approved catalogue. Using the
+backup, apply migration 002 and load the approved catalogue. The unpublished 002 now
+includes `scripture.native_structural_unit`. Recreate disposable clusters
+that used the earlier development checksum before running this revision. Using the
 verified database port and the appropriate owner connection in a private
 `PGPASSFILE`, register the approved source archive, edition and native
 versification. Run the same command with the ingest connection to load it.

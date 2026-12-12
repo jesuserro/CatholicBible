@@ -77,7 +77,7 @@ def test_source_manifest_denies_uncleared_material() -> None:
     paths: list[str] = []
     for source in sources:
         if source["id"] == "ebible-web-catholic":
-            assert source["license_status"] == "verified-numbered-text"
+            assert source["license_status"] == "verified-scoped-text"
             assert (
                 source["permission_status"]
                 == source["review_status"]

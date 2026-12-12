@@ -59,3 +59,37 @@ def test_zip_rejects_wrong_digest(tmp_path: Path) -> None:
     path.write_bytes(b"fixture")
     with pytest.raises(ValueError, match="digest"):
         read_archive(path, DIGEST)
+
+
+def test_structural_text_keeps_its_own_marker_and_position() -> None:
+    raw = (
+        b"\\id PSA fixture\n\\c 119\n\\d First title.\n"
+        b"\\v 1 first numbered unit.\n\\d Second title.\n\\v 2 second numbered unit.\n"
+        b"\\sp private speaker label\n"
+    )
+    book = parse_book("sample.usfm", raw, "PSA", 1, 1)
+    first, second = book.structural
+    assert (first.kind, first.marker, first.chapter) == (
+        "psalm-acrostic-title",
+        "d",
+        "119",
+    )
+    assert first.locator != book.units[0].locator
+    assert raw[first.offset : first.end] == b"\\d First title.\n"
+    assert first.offset < book.units[0].offset < second.offset < book.units[1].offset
+    assert [unit.label for unit in book.units] == ["1", "2"]
+
+    sirach = parse_book(
+        "sirach.usfm",
+        b"\\id SIR fixture\n\\c 51\n\\p Prayer title.\n\\v 1 Numbered wording.\n",
+        "SIR",
+        1,
+        1,
+    )
+    (title,) = sirach.structural
+    assert (title.kind, title.marker, title.wording) == (
+        "sirach-prayer-heading",
+        "p",
+        "Prayer title.",
+    )
+    assert title.offset < sirach.units[0].offset

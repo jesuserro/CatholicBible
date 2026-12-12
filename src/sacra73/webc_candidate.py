@@ -5,6 +5,7 @@ import csv
 import gzip
 import json
 import stat
+from collections import Counter
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from time import perf_counter
@@ -20,21 +21,27 @@ from sacra73.webc import (
     TITLE,
     URL,
     Book,
+    StructuralUnit,
+    Unit,
     digest,
 )
-from sacra73.webc_load import SILVER_SHA256, Connection
+from sacra73.webc_load import SILVER_SHA256, STRUCTURAL_SHA256, Connection
 
 VERSION = "0.3.0"
 DATASET = "0.2.0"
 FORMATS = ("Markdown", "TXT", "CSV", "JSON", "JSONL", "SQL", "PostgreSQL custom")
-SCOPE = "WEBC verse wording and native locators only"
+SCOPE = (
+    "WEBC numbered verses, Psalm d titles and Sirach 51 p heading with native locators"
+)
 METADATA_SCOPE = "Sacra73 book mappings, artifact and coverage metadata"
 TERMS = "Public Domain"
 NOTICE = (
     "Bible text from eBible.org, the World English Bible (Catholic), dedicated to "
     "the Public Domain. World English Bible is a trademark of eBible.org. "
     "Use the trademark only for unchanged Bible wording. "
-    f"Publisher terms: {RIGHTS_URL}"
+    f"Publisher terms: {RIGHTS_URL}\n"
+    "Coverage includes numbered units, Psalm descriptive and acrostic titles, "
+    "and the Sirach 51 prayer heading."
 )
 EDITION_DATA = {
     "edition_id": "webc",
@@ -80,13 +87,28 @@ FIELDS = (
     "last_segment",
     "position",
     "wording",
+    "unit_type",
+    "marker",
+    "start_byte",
+    "end_byte",
 )
-Value = str | int
+Value = str | int | None
+
+
+def source_order(book: Book) -> list[Unit | StructuralUnit]:
+    return sorted([*book.units, *book.structural], key=lambda unit: unit.offset)
+
+
+def display_label(unit: Unit | StructuralUnit) -> str:
+    if isinstance(unit, Unit):
+        return unit.label
+    return unit.kind.replace("-", " ").capitalize()
 
 
 def projection(books: list[Book]) -> Iterator[dict[str, Value]]:
     for book in books:
-        for unit in book.units:
+        for unit in source_order(book):
+            numbered = isinstance(unit, Unit)
             yield dict(
                 zip(
                     FIELDS,
@@ -99,14 +121,18 @@ def projection(books: list[Book]) -> Iterator[dict[str, Value]]:
                         unit.book,
                         book.position,
                         unit.chapter,
-                        unit.label,
+                        unit.label if numbered else None,
                         unit.locator,
-                        unit.first,
-                        unit.first_segment,
-                        unit.last,
-                        unit.last_segment,
-                        unit.position,
+                        unit.first if numbered else None,
+                        unit.first_segment if numbered else None,
+                        unit.last if numbered else None,
+                        unit.last_segment if numbered else None,
+                        unit.position if numbered else None,
                         unit.wording,
+                        "numbered-verse" if numbered else unit.kind,
+                        "v" if numbered else unit.marker,
+                        unit.offset,
+                        unit.end,
                     ),
                     strict=True,
                 )
@@ -126,19 +152,24 @@ def write_text(out: Path, books: list[Book]) -> None:
             ) as note:
                 note.write(f"# {native}\n\n{header}")
                 chapter = ""
-                for unit in book.units:
+                for unit in source_order(book):
                     if unit.chapter != chapter:
                         chapter = unit.chapter
                         note.write(f"\n## {chapter}\n\n")
                         plain.write(f"\n{native} {chapter}\n\n")
                     anchor = unit.locator.replace(".", "-")
                     # Keep punctuation and line breaks literal.
-                    note.write(f"**{unit.label}**\n\n")
+                    note.write(f"**{display_label(unit)}**\n\n")
                     note.writelines(
                         f"    {line}\n" for line in unit.wording.split("\n")
                     )
                     note.write(f"\n^{anchor}\n\n")
-                    plain.write(f"[{unit.locator}]\n{unit.wording}\n\n")
+                    marker = (
+                        ""
+                        if isinstance(unit, Unit)
+                        else f" {unit.kind} (\\{unit.marker})"
+                    )
+                    plain.write(f"[{unit.locator}{marker}]\n{unit.wording}\n\n")
 
 
 def write_projections(out: Path, books: list[Book]) -> None:
@@ -175,11 +206,12 @@ def write_publication_db(conn: Connection, books: list[Book]) -> None:
                 edition_version text NOT NULL,
                 revision text NOT NULL, native_book text NOT NULL, book text NOT NULL,
                 source_book_position integer NOT NULL, chapter text NOT NULL,
-                label text NOT NULL,
-                locator text PRIMARY KEY, first_verse integer NOT NULL,
-                first_segment text NOT NULL, last_verse integer NOT NULL,
-                last_segment text NOT NULL, position integer NOT NULL,
-                wording text NOT NULL
+                label text,
+                locator text PRIMARY KEY, first_verse integer,
+                first_segment text, last_verse integer,
+                last_segment text, position integer,
+                wording text NOT NULL, unit_type text NOT NULL, marker text NOT NULL,
+                start_byte integer NOT NULL, end_byte integer NOT NULL
             )
             """
         )
@@ -195,7 +227,7 @@ def write_publication_db(conn: Connection, books: list[Book]) -> None:
 
 def check_publication_db(conn: Connection, books: list[Book]) -> None:
     actual = conn.execute(
-        "SELECT * FROM webc.native_unit ORDER BY source_book_position, position"
+        "SELECT * FROM webc.native_unit ORDER BY source_book_position, start_byte"
     ).fetchall()
     if actual != [tuple(row.values()) for row in projection(books)]:
         raise ValueError("publication database wording or coordinates differ")
@@ -228,6 +260,7 @@ def coverage(books: list[Book]) -> dict[str, object]:
                 "canon_position": book.canon_position,
                 "chapters": len(book.chapters),
                 "units": len(units),
+                "structural_units": len(book.structural),
                 "ranges": sum(u.first != u.last for u in units),
                 "segments": sum(bool(u.first_segment or u.last_segment) for u in units),
                 "verse_zero": sum(u.first == 0 for u in units),
@@ -241,6 +274,10 @@ def coverage(books: list[Book]) -> dict[str, object]:
         "new_testament": sum(book.canon_position > 46 for book in books),
         "chapters": sum(len(book.chapters) for book in books),
         "units": sum(len(book.units) for book in books),
+        "structural_units": sum(len(book.structural) for book in books),
+        "structural_by_type": dict(
+            Counter(u.kind for b in books for u in b.structural)
+        ),
         "by_book": per_book,
     }
 
@@ -297,6 +334,7 @@ def candidate_manifest(
         "publication_status": "private-review-candidate",
         "edition": EDITION_DATA,
         "silver_sha256": SILVER_SHA256,
+        "structural_sha256": STRUCTURAL_SHA256,
         "coverage": coverage(books),
         "compatible_catalogue": {
             "dataset_version": "0.1.0",

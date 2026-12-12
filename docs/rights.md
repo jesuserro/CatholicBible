@@ -64,11 +64,12 @@ Editorial acceptance and permission to publish are independent decisions.
 
 On 2026-12-12 the Sacra73 Director approved the exact `eng-web-c` revision
 and digest recorded in the [source registry](sources.toml). The approval
-covers numbered verse wording and native locators for Markdown, TXT, CSV,
+covers numbered verse wording, the 138 Psalm descriptive and acrostic titles,
+the Sirach 51 prayer heading, and their native locators for Markdown, TXT, CSV,
 JSON, JSONL, SQL and PostgreSQL custom dump, including gzip and ZIP
 packaging. The publisher’s Public Domain dedication and trademark
 condition apply to the verse wording. The project’s CC0-1.0 dedication
 applies separately to factual book mappings and coverage and artifact
 metadata for the same scope. The [WEBC source review](webc.md) records
-the retained private material, including native unnumbered text. The
+all other retained private material and the evidence for the 139 included structural units. The
 default for other revisions, material and formats remains deny.

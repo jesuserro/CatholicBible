@@ -71,6 +71,19 @@ class Unit:
 
 
 @dataclass(frozen=True)
+class StructuralUnit:
+    locator: str
+    native_book: str
+    book: str
+    chapter: str
+    kind: str
+    marker: str
+    offset: int
+    end: int
+    wording: str
+
+
+@dataclass(frozen=True)
 class Book:
     member: str
     position: int
@@ -78,6 +91,7 @@ class Book:
     sha256: str
     chapters: tuple[str, ...]
     units: tuple[Unit, ...]
+    structural: tuple[StructuralUnit, ...] = ()
 
 
 def digest(data: bytes) -> str:
@@ -165,6 +179,7 @@ def parse_book(
 ) -> Book:
     chapters: list[str] = []
     units: list[Unit] = []
+    structural: list[StructuralUnit] = []
     chunks: list[str] = []
     seen: set[tuple[str, str]] = set()
     label = ""
@@ -198,6 +213,26 @@ def parse_book(
             )
         )
         chunks.clear()
+
+    def add_structure(
+        kind: str, marker: str, body: str, offset: int, stop: int
+    ) -> None:
+        wording = inline(body)
+        if not chapters or not wording:
+            raise ValueError(f"{member}: misplaced or empty structural text")
+        structural.append(
+            StructuralUnit(
+                f"{native}.{chapters[-1]}.u{offset}",
+                native,
+                BOOK_ALIASES.get(native, native),
+                chapters[-1],
+                kind,
+                marker,
+                offset,
+                stop,
+                wording,
+            )
+        )
 
     for line in LINE.finditer(raw):
         if not line.group():
@@ -235,12 +270,19 @@ def parse_book(
                     and chapters[-1:] == ["51"]
                     and marker == r"\p"
                 ):
-                    inline(payload)
+                    add_structure("sirach-prayer-heading", "p", payload, *line.span())
                     continue
                 if not label or marker in {r"\b", r"\nb"}:
                     raise ValueError(f"{member}: unexpected paragraph text")
                 chunks.append(inline(payload))
                 end = line.end()
+        elif marker == r"\d" and native == "PSA":
+            kind = (
+                "psalm-acrostic-title"
+                if chapters[-1:] == ["119"]
+                else "psalm-superscription"
+            )
+            add_structure(kind, "d", payload, *line.span())
         elif marker.startswith("\\") and marker[1:] in METADATA:
             inline(payload)
         else:
@@ -249,7 +291,13 @@ def parse_book(
     if not units or set(chapters) != {unit.chapter for unit in units}:
         raise ValueError(f"{member}: empty Scripture chapter")
     return Book(
-        member, position, canon_position, digest(raw), tuple(chapters), tuple(units)
+        member,
+        position,
+        canon_position,
+        digest(raw),
+        tuple(chapters),
+        tuple(units),
+        tuple(structural),
     )
 
 

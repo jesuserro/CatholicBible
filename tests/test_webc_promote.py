@@ -26,6 +26,7 @@ def registry() -> dict[str, object]:
     [
         {},
         {"archive_sha256": "wrong"},
+        {"structural_sha256": "wrong"},
         {"dataset_version": "wrong"},
         {"text_terms": "CC0-1.0"},
         {"metadata_terms": ""},
@@ -62,6 +63,11 @@ def candidate(
     monkeypatch.setattr(webc_promote, "private_directory", isolated_directory)
     book = parse_book(
         "example.usfm", b"\\id GEN fixture\n\\c 1\n\\v 1 Example.\n", "GEN", 1, 1
+    )
+    monkeypatch.setattr(
+        webc_promote,
+        "STRUCTURAL_SHA256",
+        webc_promote.snapshot_digest((webc_promote.structural_records([book]),)),
     )
     src, dest = tmp_path / "candidate", tmp_path / "upload"
     webc_candidate.build_candidate(

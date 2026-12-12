@@ -28,6 +28,7 @@ from sacra73.webc import (
 KEY = ("webc", SOURCE, REVISION)
 VERSIFICATION = ("webc-usfm", REVISION)
 SILVER_SHA256 = "50a490d004bb7bc5e7e02556375518b63871d4f7966397187b22d6db352ac8c1"
+STRUCTURAL_SHA256 = "2be41b1aebf2b0e2ec06e93edf632bcdc9c1893f40c7eccd59a03dd99494c668"
 METADATA = (DIGEST, TITLE, LANGUAGE, EDITION)
 Connection = psycopg.Connection[tuple[object, ...]]
 Row = tuple[object, ...]
@@ -101,7 +102,25 @@ TABLES: tuple[tuple[str, LiteralString], ...] = (
 )
 
 
-def snapshot_digest(groups: tuple[list[Row], list[Row], list[Row]]) -> str:
+def structural_records(books: Sequence[Book]) -> list[Row]:
+    return [
+        (
+            *KEY,
+            u.native_book,
+            u.chapter,
+            u.locator,
+            u.kind,
+            u.marker,
+            u.offset,
+            u.end,
+            u.wording,
+        )
+        for book in sorted(books, key=lambda b: b.units[0].native_book)
+        for u in book.structural
+    ]
+
+
+def snapshot_digest(groups: Sequence[list[Row]]) -> str:
     hasher = hashlib.sha256()
     for rows in groups:
         for row in rows:
@@ -115,6 +134,8 @@ class LoadResult:
     source_sha256: str
     database_sha256: str
     copy_seconds: float
+    structural_sha256: str
+    database_structural_sha256: str
 
 
 def load(conn: Connection, books: Sequence[Book]) -> LoadResult:
@@ -124,6 +145,15 @@ def load(conn: Connection, books: Sequence[Book]) -> LoadResult:
     source_digest = snapshot_digest(expected)
     if source_digest != SILVER_SHA256:
         raise ValueError("unrecognized WEBC Silver snapshot")
+    structural = structural_records(books)
+    structural_digest = snapshot_digest((structural,))
+    if structural_digest != STRUCTURAL_SHA256:
+        raise ValueError("unrecognized WEBC structural snapshot")
+    expected_all = (*expected, structural)
+    tables: tuple[tuple[str, LiteralString], ...] = (
+        *TABLES,
+        ("native_structural_unit", 'native_book COLLATE "C", start_byte'),
+    )
     with conn.transaction():
         conn.execute("SET LOCAL statement_timeout = '45s'")
         conn.execute(
@@ -157,13 +187,13 @@ def load(conn: Connection, books: Sequence[Book]) -> LoadResult:
                 KEY,
             ).fetchall()
 
-        actual = tuple(read_table(table, order) for table, order in TABLES)
+        actual = tuple(read_table(table, order) for table, order in tables)
         inserted = not any(actual)
         copy_seconds = 0.0
         if inserted:
             started = perf_counter()
             with conn.cursor() as cursor:
-                for (table, _), rows in zip(TABLES, expected, strict=True):
+                for (table, _), rows in zip(tables, expected_all, strict=True):
                     with cursor.copy(
                         sql.SQL("COPY {} FROM STDIN").format(
                             sql.Identifier("scripture", table),
@@ -172,13 +202,20 @@ def load(conn: Connection, books: Sequence[Book]) -> LoadResult:
                         for row in rows:
                             copy.write_row(row)
             copy_seconds = perf_counter() - started
-            actual = tuple(read_table(table, order) for table, order in TABLES)
-        if actual != expected:
+            actual = tuple(read_table(table, order) for table, order in tables)
+        if actual != expected_all:
             raise ValueError(
                 "stored WEBC revision conflicts with the exact source records"
             )
         target_digest = snapshot_digest((actual[0], actual[1], actual[2]))
-        return LoadResult(inserted, source_digest, target_digest, copy_seconds)
+        return LoadResult(
+            inserted,
+            source_digest,
+            target_digest,
+            copy_seconds,
+            structural_digest,
+            snapshot_digest((actual[3],)),
+        )
 
 
 def main() -> None:

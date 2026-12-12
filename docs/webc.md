@@ -35,26 +35,46 @@ trademark of eBible.org. Use the mark only for unchanged Bible wording.
 The private candidate retains the source identity and terms in its manifest
 and notice. [Publisher’s terms](https://ebible.org/eng-web-c/copyright.htm)
 
-On 2026-12-12 the Sacra73 Director approved ingestion and distribution of
-the numbered verse wording and native locators of this exact revision in
+On 2026-12-12 the Sacra73 Director approved the numbered verse wording
+and native locators of this exact revision, and approved the independently
+reconciled Psalm `\d` units and Sirach 51 prayer heading. The scope covers
 Markdown, TXT, CSV, JSON, JSONL, SQL and PostgreSQL custom format, including
-gzip and ZIP packaging. The Director checked the publisher's live terms,
-bundled notice, archive pins and candidate evidence. The
-[source registry](sources.toml) binds the decision to the exact archive
-and dataset version. The Director separately approved Sacra73-authored
-factual book mappings and coverage and artifact metadata for this scope
-under CC0-1.0. The v0.1.1 bilingual catalogue retains its separate CSV and
-JSON scope. The WEBC downloads do not embed its bilingual names.
+gzip and ZIP. The [source registry](sources.toml) binds the decision to the
+archive, dataset and structural digest. Sacra73-authored factual book
+mappings and coverage and artifact metadata are separately CC0-1.0.
+The v0.1.1 bilingual catalogue retains its separate CSV and JSON scope.
+The WEBC downloads do not embed its bilingual names.
 
-Keep both pinned archives, all front matter, unnumbered source text,
-headings, notes, cross-references, formatting, Strong’s and other
-attributes, CSS, keys, signatures and certification material private.
-The full source documents remain recoverable from the pinned archive.
-The numbered projection covers all 73 books and all 35,408 numbered
-source units. The **138 native Psalm superscriptions** (USFM `\d`) and
-the **unnumbered prayer heading before Sirach 51:1** remain in the private
-original for future native non-numbered structural text review. The
-projection therefore has narrower scope than the complete source document.
+The approved projection includes 35,408 numbered units and 139 unnumbered
+native structural units. The 138 Psalm `\d` units comprise 116
+superscriptions and 22 acrostic titles within Psalm 119. Sirach 51
+contributes one `\p` prayer heading before the first numbered verse.
+
+The edition listing includes Psalm 23’s superscription in its quotation,
+and USFM describes `\d` as a descriptive title or Hebrew subtitle.
+The pinned USFX matches each Psalm title’s display wording exactly after
+trimming format padding. It also matches its chapter and the count of
+preceding numbered units within that chapter. [Edition listing](https://ebible.org/find/show.php?id=eng-web-c) · [USFM descriptive title](https://ubsicap.github.io/usfm/v3.0.0/titles_headings/index.html#d)
+
+Sirach 51’s English heading appears before verse 1 in the official WEBC
+chapter, and the USFX and USFM agree in wording and placement. The
+corresponding Greek prayer title appears before the numbered verse in the
+Greek Septuagint text distributed by eBible.org. This supports classifying
+the WEBC line as a transmitted prayer title within the text, with the
+publisher’s unnumbered placement preserved. [WEBC Sirach 51](https://ebible.org/eng-web-c/SIR51.htm) · [Greek Sirach 51](https://ebible.org/pdf/grcbrent/grcbrent_SIR.pdf#page=117)
+
+Other unnumbered markers with nonblank payload in the 73 Scripture
+members remain private. Counts include 73 `h`, 219 `toc1–3`, 117
+`mt1–3`, 10 `ip`, 2 `is1`, 5 `ms1`, 5 `s1`, 33 `sp`, one
+`cl`, one `pc` and 65 `ide`. These cover book metadata, introductions,
+heading and speaker candidates, and encoding declarations. The 73 source
+identifier lines supply native book codes, with their remaining metadata
+kept in the raw members. Speaker labels,
+section and chapter headings and other possible structural text still
+need separate interpretation and rights review. Both pinned archives,
+front matter, auxiliary files, notes and cross-references remain private.
+The scope covers the numbered units and the 139 reviewed structural
+units across the 73 books.
 
 ## Reconciliation
 
@@ -76,8 +96,8 @@ revision and carries no cross-edition equivalence or missing-text inference.
 The parser checks marker grammar and balanced inline markup for the pinned
 Scripture books. It preserves Unicode spelling and punctuation, retains
 newlines between text-bearing verse continuations and omits the exporter’s
-line-end spaces. It keeps unnumbered content in the source snapshot, including
-the prayer heading before Sirach 51:1. Byte offsets point to the source
+line-end spaces. It keeps all unnumbered content in the source snapshot and projects the
+139 reviewed structural units. Byte offsets point to the source
 verse start and through its last text-bearing line. Intervening structural
 markers can occur inside the interval. Use the full member to recover all
 source structure. The parser is scoped to the pinned WEBC marker profile.
@@ -85,12 +105,23 @@ source structure. The parser is scoped to the pinned WEBC marker profile.
 The local validation compares every chapter label, native verse marker and
 start-byte location against a raw USFM inventory. An independent XML walk
 matches the same 73 native books in the publisher’s USFX archive and checks
-all 35,408 coordinates and wordings. The comparison normalizes whitespace to
+all 35,408 numbered coordinates and wordings. The numbered comparison normalizes whitespace to
 account for layout differences. The full USFX package also contains non-WEBC
 books, alternate Esther and Daniel, and auxiliary matter. It supplies
 comparison evidence only. PostgreSQL and the release projections are
 compared with the exact projected wording, including its punctuation,
 Unicode and meaningful line breaks.
+
+The existing numbered digest remains
+`50a490d004bb7bc5e7e02556375518b63871d4f7966397187b22d6db352ac8c1`.
+The independent structural digest is
+`2be41b1aebf2b0e2ec06e93edf632bcdc9c1893f40c7eccd59a03dd99494c668`.
+The structural table was added to unpublished changeset 002 before
+canonical activation. Its locator is an opaque identifier scoped to the
+pinned revision. Both types carry half-open original member byte offsets.
+Downloads interleave the records by book and source byte position, with
+unit type and marker and null numeric verse fields for unnumbered records
+(empty fields in CSV). Markdown and TXT display them as unnumbered units.
 
 ## Reproduce the private review candidate
 

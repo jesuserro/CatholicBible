@@ -290,7 +290,8 @@ def test_postgresql_foundation(
         rows = records(reader)
         assert rows == json.loads(files["books.json"])
         assert [
-            {key: str(value) for key, value in row.items()} for row in rows
+            {key: "" if value is None else str(value) for key, value in row.items()}
+            for row in rows
         ] == list(csv.DictReader(io.StringIO(files["books.csv"].decode())))
         assert Counter(row["testament"] for row in rows) == {"OT": 46, "NT": 27}
         assert reader.execute(
@@ -401,11 +402,20 @@ def test_webc_ingest_transaction(
 ) -> None:
     database.run("run", "--rm", "--build", "migrate")
     book = webc.parse_book(
-        "synthetic.usfm", b"\\id GEN fixture\n\\c 1\n\\v 1-2 Example.\n", "GEN", 1, 1
+        "synthetic.usfm",
+        b"\\id PSA fixture\n\\c 1\n\\d Title.\n\\v 1-2 Example.\n",
+        "PSA",
+        1,
+        1,
     )
     books = [book]
     monkeypatch.setattr(
         webc_load, "SILVER_SHA256", webc_load.snapshot_digest(webc_load.records(books))
+    )
+    monkeypatch.setattr(
+        webc_load,
+        "STRUCTURAL_SHA256",
+        webc_load.snapshot_digest((webc_load.structural_records(books),)),
     )
     with database.connect("ingest") as ingest:
         load_catalogue(ingest)
@@ -416,12 +426,12 @@ def test_webc_ingest_transaction(
     with database.connect("owner") as owner:
         webc_load.authorize(owner)
     with database.connect("ingest") as ingest:
-        duplicate = replace(book, units=(book.units[0], book.units[0]))
+        duplicate = replace(book, structural=(book.structural[0], book.structural[0]))
         with monkeypatch.context() as patched:
             patched.setattr(
                 webc_load,
-                "SILVER_SHA256",
-                webc_load.snapshot_digest(webc_load.records([duplicate])),
+                "STRUCTURAL_SHA256",
+                webc_load.snapshot_digest((webc_load.structural_records([duplicate]),)),
             )
             with pytest.raises(psycopg.errors.UniqueViolation):
                 webc_load.load(ingest, [duplicate])
@@ -434,21 +444,24 @@ def test_webc_ingest_transaction(
         second = webc_load.load(ingest, books)
         assert not second.inserted
         assert first.source_sha256 == second.database_sha256
+        assert first.structural_sha256 == second.database_structural_sha256
         with pytest.raises(psycopg.errors.InsufficientPrivilege), ingest.transaction():
             ingest.execute("UPDATE scripture.native_unit SET wording = 'changed'")
     with database.connect("owner") as owner:
-        owner.execute("UPDATE scripture.native_unit SET wording = 'conflict fixture'")
+        owner.execute(
+            "UPDATE scripture.native_structural_unit SET wording = 'conflict fixture'"
+        )
     with database.connect("ingest") as ingest:
         with pytest.raises(ValueError, match="conflicts"):
             webc_load.load(ingest, books)
         assert ingest.execute(
-            "SELECT wording FROM scripture.native_unit"
+            "SELECT wording FROM scripture.native_structural_unit"
         ).fetchall() == [("conflict fixture",)]
     with (
         database.connect("reader") as reader,
         pytest.raises(psycopg.errors.InsufficientPrivilege),
     ):
-        reader.execute("SELECT * FROM scripture.native_unit")
+        reader.execute("SELECT * FROM scripture.native_structural_unit")
 
 
 @pytest.mark.skipif(
@@ -463,10 +476,11 @@ def test_webc_full_source(database: Database) -> None:
     books, inventory = webc.parse(raw)
     parsing = perf_counter() - started
     started = perf_counter()
-    webc_verify.verify_source(raw, books)
+    private_markers = webc_verify.verify_source(raw, books)
     comparison = webc_verify.compare_usfx(usfx, books)
     assert comparison == {
         "matched": 35408,
+        "structural_matched": 139,
         "coordinate_differences": 0,
         "wording_differences": 0,
     }
@@ -484,6 +498,11 @@ def test_webc_full_source(database: Database) -> None:
         second_seconds = perf_counter() - started
         assert first.inserted and not second.inserted
         assert first.source_sha256 == first.database_sha256 == second.database_sha256
+    assert (
+        first.structural_sha256
+        == first.database_structural_sha256
+        == second.database_structural_sha256
+    )
     database.run(
         "exec",
         "-T",
@@ -530,7 +549,8 @@ def test_webc_full_source(database: Database) -> None:
     ] == expected
     with (candidate / "webc.csv").open(newline="", encoding="utf-8") as stream:
         assert list(csv.DictReader(stream)) == [
-            {key: str(value) for key, value in row.items()} for row in expected
+            {key: "" if value is None else str(value) for key, value in row.items()}
+            for row in expected
         ]
     txt = (candidate / "webc.txt").read_text(encoding="utf-8")
     cursor = 0
@@ -538,14 +558,17 @@ def test_webc_full_source(database: Database) -> None:
         md = (candidate / "markdown" / f"{book.units[0].native_book}.md").read_text(
             "utf-8"
         )
-        for unit in book.units:
+        for unit in webc_candidate.source_order(book):
             lines = "".join(f"    {line}\n" for line in unit.wording.split("\n"))
             if (
-                f"**{unit.label}**\n\n{lines}\n^{unit.locator.replace('.', '-')}\n"
-                not in md
+                f"**{webc_candidate.display_label(unit)}**\n\n{lines}\n"
+                f"^{unit.locator.replace('.', '-')}\n" not in md
             ):
                 raise ValueError(f"{unit.locator}: Markdown reconstruction differs")
-            block = f"[{unit.locator}]\n{unit.wording}\n\n"
+            suffix = (
+                "" if isinstance(unit, webc.Unit) else f" {unit.kind} (\\{unit.marker})"
+            )
+            block = f"[{unit.locator}{suffix}]\n{unit.wording}\n\n"
             found = txt.find(block, cursor)
             if found == -1:
                 raise ValueError(f"{unit.locator}: TXT reconstruction differs")
@@ -651,6 +674,9 @@ def test_webc_full_source(database: Database) -> None:
         "database_sha256": first.database_sha256,
         "source_sha256": first.source_sha256,
         "comparison": comparison,
+        "private_unnumbered_markers": private_markers,
+        "structural_sha256": first.structural_sha256,
+        "database_structural_sha256": first.database_structural_sha256,
         "candidate_manifest_sha256": candidate_digest,
         "publishable_manifest_sha256": webc.digest(
             (staged / "manifest.json").read_bytes()

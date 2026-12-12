@@ -243,3 +243,31 @@ CREATE TABLE scripture.native_unit (
 GRANT SELECT ON source.ingestion_authorization, scripture.edition TO s73_ingest;
 GRANT SELECT, INSERT ON scripture.native_book, scripture.native_chapter,
     scripture.native_unit TO s73_ingest;
+
+-- Added to the unpublished schema revision 2 before canonical activation.
+CREATE TABLE scripture.native_structural_unit (
+    edition_id text NOT NULL,
+    source_id text NOT NULL,
+    source_version text NOT NULL,
+    native_book text NOT NULL,
+    chapter_label text NOT NULL,
+    locator text NOT NULL CHECK (locator <> ''),
+    kind text NOT NULL,
+    marker text NOT NULL,
+    start_byte integer NOT NULL CHECK (start_byte >= 0),
+    end_byte integer NOT NULL CHECK (end_byte > start_byte),
+    wording text NOT NULL CHECK (wording <> ''),
+    PRIMARY KEY (edition_id, source_id, source_version, locator),
+    UNIQUE (edition_id, source_id, source_version, native_book, start_byte),
+    FOREIGN KEY (edition_id, source_id, source_version, native_book, chapter_label)
+        REFERENCES scripture.native_chapter,
+    CHECK (
+        (native_book = 'PSA' AND marker = 'd' AND
+            ((chapter_label = '119' AND kind = 'psalm-acrostic-title')
+             OR (chapter_label <> '119' AND kind = 'psalm-superscription')))
+        OR (native_book = 'SIR' AND chapter_label = '51'
+            AND marker = 'p' AND kind = 'sirach-prayer-heading')
+    )
+);
+
+GRANT SELECT, INSERT ON scripture.native_structural_unit TO s73_ingest;

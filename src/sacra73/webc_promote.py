@@ -23,7 +23,7 @@ from sacra73.webc_candidate import (
     candidate_manifest,
     private_directory,
 )
-from sacra73.webc_verify import NON_NUMBERED
+from sacra73.webc_load import STRUCTURAL_SHA256, snapshot_digest, structural_records
 
 ROOT = Path(__file__).resolve().parents[2]
 DOWNLOADS = {
@@ -46,6 +46,7 @@ APPROVAL: dict[str, object] = {
     "ingestion": True,
     "text_terms": TERMS,
     "text_scope": SCOPE,
+    "structural_sha256": STRUCTURAL_SHA256,
     "metadata_terms": METADATA_TERMS,
     "metadata_scope": METADATA_SCOPE,
     "formats": list(FORMATS),
@@ -177,15 +178,16 @@ def stage(
     registry: dict[str, object],
 ) -> None:
     approval = require_approval(registry)
+    if snapshot_digest((structural_records(books),)) != STRUCTURAL_SHA256:
+        raise ValueError("unapproved structural text snapshot")
     files, metadata = verified_candidate(candidate, manifest_sha256, books)
     del metadata["artifacts"]
     metadata.update(
         publication_status="approved-for-distribution",
         coverage_scope=(
-            "All 73 books and all numbered source units. "
-            "Unnumbered source text is excluded."
+            "All 73 books, 35,408 numbered source units, 138 Psalm d titles, "
+            "and the Sirach 51 unnumbered prayer heading."
         ),
-        non_numbered_retained_privately=NON_NUMBERED,
         candidate_manifest_sha256=manifest_sha256,
         publisher_notice=NOTICE,
         rights={
