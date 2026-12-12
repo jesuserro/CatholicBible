@@ -1,12 +1,21 @@
 # Changelog
 
-## v0.2.0 candidate
+## v0.2.1 candidate
+
+- Use focused local validation and require the full hosted PR check on the
+  exact merge tree.
+- Validate every main push and reuse isolated PostgreSQL integration only
+  with verified GitHub Actions evidence. Add manual full hosted dispatch.
+
+See the [v0.2.1 candidate notes](releases/v0.2.1.md) for rollout acceptance.
+
+## v0.2.0
 
 - Added pinned PostgreSQL 19 and Liquibase infrastructure with isolated database checks.
 - Added schema revision 1 for the bilingual canon, source rights, editions, and passage mappings.
 - Added a transaction-safe loader for the released catalogue and a private backup and restore drill.
 
-See the [v0.2.0 candidate notes](releases/v0.2.0.md) for scope and activation.
+See the [v0.2.0 release notes](releases/v0.2.0.md) for scope and activation.
 
 ## v0.1.1
 

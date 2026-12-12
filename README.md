@@ -20,10 +20,11 @@ English and Spanish [book catalogue](docs/catalogue.md) under CC0-1.0.
 Run `uv sync --locked` and use `make audit` for JSON audit findings or
 `make catalogue` to build the catalogue locally under `dist/catalogue/`.
 
-The [v0.2.0 candidate](releases/v0.2.0.md) adds PostgreSQL migrations,
+The [v0.2.0 release](releases/v0.2.0.md) adds PostgreSQL migrations,
 an isolated database test and an approved catalogue loader. The
 [operations guide](docs/postgresql.md) covers Director activation and
-private backups. Text ingestion and study interfaces are future work.
+private backups. The [v0.2.1 candidate](releases/v0.2.1.md) updates CI policy.
+Text ingestion and study interfaces are future work.
 
 - English paths: [general index](en/index.md), [book list](en/books.md),
   [Genesis](en/Gn/index.md), [John](en/Jn/Jn-index.md)
