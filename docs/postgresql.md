@@ -109,3 +109,48 @@ approval and migration records, and the reader's restricted grants.
 - Liquibase Community `5.0.5` index `sha256:215960c6d9530618ebd13d89fdd350df624b99c6f553d91a8ca4656baea2df1f`.
   The upstream image runs as UID 1001. The local Dockerfile adds pgJDBC
   42.7.15 with a pinned SHA-256. [Liquibase release](https://github.com/liquibase/liquibase/releases/tag/v5.0.5) · [pgJDBC artifact](https://repo.maven.apache.org/maven2/org/postgresql/postgresql/42.7.15/)
+
+## WEBC ingestion
+
+Use the [WEBC review procedure](webc.md) for isolated end-to-end testing.
+The full-source smoke uses the same disposability checks as the foundation
+test, plus a separate projection-only database and two restore databases.
+It reads the pinned archives from the ignored private directory and uses
+the generated test project’s port and passwords.
+
+After separate Director approval for canonical activation and a verified
+backup, apply migration 002 and load the approved catalogue. The unpublished 002 now
+includes `scripture.native_structural_unit`. Recreate disposable clusters
+that used the earlier development checksum before running this revision. Using the
+verified database port and the appropriate owner connection in a private
+`PGPASSFILE`, register the approved source archive, edition and native
+versification. Run the same command with the ingest connection to load it.
+
+```sh
+archive="$HOME/.local/share/sacra73/webc/69d34bc4ecbc086aa966abc71ee1513ffe95dbfd5a3a410eddd7896b1b7c019b.zip"
+PYTHONPATH=src uv run --no-sync python -m sacra73.webc_load "$archive" \
+  --port "${port##*:}" --authorize
+PYTHONPATH=src uv run --no-sync python -m sacra73.webc_load "$archive" \
+  --port "${port##*:}"
+```
+
+Register one exact authorization per edition and source revision as
+`s73_owner`. The loader uses `s73_ingest`, a transaction-scoped lock, a
+pinned Silver digest, COPY and exact readback. A repeat with identical
+records performs no writes. A conflicting or partial revision aborts.
+The ingest role cannot change wording or create WEBC ingestion
+authorizations. It retains its existing catalogue permissions.
+
+Before cleaning up the task worktree, the Director copies the pinned
+archives and private evidence to a mode-0700 directory at
+`~/.local/share/sacra73/webc/`, outside either checkout. Verify SHA-256
+after copying and keep the digest-named archives read-only. Use that
+private USFM pin for any later canonical activation.
+
+Canonical WEBC access remains under the migration owner’s control.
+The existing reader role receives no native table grants in this wave.
+After separate review of the canonical data and access scope, the owner
+can expose only the approved edition, revision and columns through a
+dedicated read surface with explicit grants to intended readers. Avoid
+granting reader access to the underlying native tables, which can later
+contain additional editions or revisions.

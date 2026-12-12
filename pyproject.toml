@@ -1,6 +1,6 @@
 [project]
 name = "sacra73"
-version = "0.2.1"
+version = "0.3.0"
 requires-python = ">=3.13,<3.14"
 license = "Apache-2.0"
 dependencies = ["psycopg[binary]==3.3.10"]

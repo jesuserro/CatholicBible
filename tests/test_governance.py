@@ -76,8 +76,16 @@ def test_source_manifest_denies_uncleared_material() -> None:
     }
     paths: list[str] = []
     for source in sources:
-        assert source["permission_status"] == source["license_status"] == "unknown"
-        assert source["review_status"] == "pending"
+        if source["id"] == "ebible-web-catholic":
+            assert source["license_status"] == "verified-scoped-text"
+            assert (
+                source["permission_status"]
+                == source["review_status"]
+                == "approved-scoped"
+            )
+        else:
+            assert source["permission_status"] == source["license_status"] == "unknown"
+            assert source["review_status"] == "pending"
         assert source["quarantine"] is True
         if source["id"].startswith("legacy-"):
             assert source["status"] == "historical"

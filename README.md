@@ -24,6 +24,8 @@ The [v0.2.0 release](releases/v0.2.0.md) adds PostgreSQL migrations,
 an isolated database test and an approved catalogue loader. The
 [operations guide](docs/postgresql.md) covers Director activation and
 private backups. The [v0.2.1 candidate](releases/v0.2.1.md) updates CI policy.
+The [v0.3.0 candidate](releases/v0.3.0.md) adds private WEBC ingestion and
+review projections for the 73-book Catholic edition.
 Text ingestion and study interfaces are future work.
 
 - English paths: [general index](en/index.md), [book list](en/books.md),
