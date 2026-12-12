@@ -21,8 +21,10 @@ previous canonical main tip, with one associated merged same-repository PR
 matching the sender, merge SHA, base and second parent. The verifier is loaded
 from the previous main tip. Both the workflow and verifier must match the
 integrated revision. The verifier uses the fixed canonical GitHub REST route
-and a read-only token for repository, Actions and PR metadata. It fetches the
-public check run without credentials.
+and a read-only token for repository, Actions, Checks and PR metadata. All
+metadata reads use that token, avoiding shared unauthenticated rate limits.
+Failures report only the fixed API route and HTTP status or exception type,
+never the response body or credentials.
 
 One first-attempt PR run from the expected workflow must have completed
 successfully before the merge, within 72 hours of verification. The expected
@@ -47,4 +49,9 @@ does not qualify, record the fallback reason and investigate before claiming
 a saving. A manual dispatch always runs the full suite.
 
 The Director handoff baseline is PR3 at 50 s, main at 42 s, and full local CI
-at 73.07 s. Hosted reuse timing remains pending.
+at 73.07 s. The v0.2.1 PR #5 main run safely fell back on unavailable GitHub evidence.
+The later read-only replay recovered matching evidence. Issue #6 tracks
+the first hosted reuse. Its original failure cause was not observable.
+The authenticated Checks route and bounded, sanitized diagnostics harden
+the lookup without weakening any predicate. A verifier/workflow update
+always triggers full validation; the next eligible PR measures reuse.

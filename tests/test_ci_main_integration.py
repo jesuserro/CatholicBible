@@ -225,6 +225,7 @@ def test_required_check_routing(event: str, reuse: str, expected: str) -> None:
     assert "\nconcurrency:" not in workflow
     assert "ref: ${{ github.sha }}" in workflow
     assert workflow.count("GH_TOKEN:") == 1
+    assert "  checks: read\n" in workflow
     assert "if: github.event_name == 'push' &&" in workflow
     routes = re.findall(
         r"if: steps\.integration\.outputs\.reuse_db (==|!=) 'true'\n"
@@ -239,3 +240,47 @@ def test_required_check_routing(event: str, reuse: str, expected: str) -> None:
     makefile = (ROOT / "Makefile").read_text()
     assert "check: check-main\n\t$(MAKE) db-check" in makefile
     assert "$(MAKE) unit" in makefile.split("check-main:", 1)[1].split("\nunit:", 1)[0]
+
+
+@pytest.mark.parametrize(
+    ("returncode", "stdout", "stderr", "expected"),
+    [
+        (0, '{"id": 456}', "", None),
+        (1, "", "gh: forbidden (HTTP 403) private token fixture", "HTTP 403"),
+        (1, "", "gh: not found (HTTP 404)", "HTTP 404"),
+        (0, "not-json", "", "invalid JSON"),
+        (1, "", "private token fixture", "request failed"),
+    ],
+)
+def test_authenticated_checks_api(
+    monkeypatch: pytest.MonkeyPatch,
+    returncode: int,
+    stdout: str,
+    stderr: str,
+    expected: str | None,
+) -> None:
+    policy = runpy.run_path(str(ROOT / "scripts/ci_main_integration.py"))
+
+    def run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        assert args == [
+            "gh",
+            "api",
+            "--hostname",
+            "github.com",
+            "--method",
+            "GET",
+            "-H",
+            "X-GitHub-Api-Version: 2022-11-28",
+            "repos/jesuserro/sacra73/check-runs/456",
+        ]
+        assert kwargs["capture_output"] is True and kwargs["timeout"] == 15
+        return subprocess.CompletedProcess(args, returncode, stdout, stderr)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    if expected is None:
+        assert policy["api"]("check-runs/456") == {"id": 456}
+    else:
+        with pytest.raises(policy["Unproven"], match=expected) as error:
+            policy["api"]("check-runs/456")
+        assert "check-runs/456" in str(error.value)
+        assert "private token fixture" not in str(error.value)
